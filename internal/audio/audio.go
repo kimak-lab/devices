@@ -60,10 +60,12 @@ type Profile struct {
 }
 
 type Card struct {
-	Index         int       `json:"index"`
-	Name          string    `json:"name"`
-	Description   string    `json:"description"`
-	Bus           string    `json:"bus"`
+	Index       int    `json:"index"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Bus         string `json:"bus"`
+	// Alamat MAC perangkat Bluetooth pemilik card; kosong untuk card lain.
+	Address       string    `json:"address"`
 	ActiveProfile string    `json:"activeProfile"`
 	Profiles      []Profile `json:"profiles"`
 }
@@ -265,6 +267,7 @@ func (s *Service) GetState() State {
 			Name:          c.Name,
 			Description:   firstNonEmpty(c.Properties["device.description"], c.Name),
 			Bus:           c.Properties["device.bus"],
+			Address:       c.Properties["api.bluez5.address"],
 			ActiveProfile: c.ActiveProfile,
 			Profiles:      []Profile{},
 		}

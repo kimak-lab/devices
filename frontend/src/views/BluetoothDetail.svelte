@@ -2,9 +2,12 @@
   import { Clipboard } from '@wailsio/runtime';
   import * as bluetooth from '../../bindings/devices/internal/bluetooth';
   import * as power from '../../bindings/devices/internal/power';
+  import * as audio from '../../bindings/devices/internal/audio';
   import BatteryHistory from '../lib/BatteryHistory.svelte';
+  import VolumeControl from '../lib/VolumeControl.svelte';
   import Icon, { bluezIcon } from '../lib/Icon.svelte';
-  import { batteryInfo, batteryLevel } from '../lib/bt';
+  import { profileHint, profileKind, profileLabel } from '../lib/audio';
+  import { audioCard, batteryInfo, batteryLevel } from '../lib/bt';
   import { app, run, toast } from '../lib/store.svelte';
 
   let {
@@ -39,6 +42,34 @@
       .then((h) => (history = h))
       .catch(() => (history = []));
   });
+
+  // Card PipeWire untuk headset/speaker; null untuk perangkat non-audio.
+  const card = $derived(audioCard(d));
+  // Profil yang bisa dipilih, urut prioritas (dari backend), "Mati" di akhir.
+  const profiles = $derived.by(() => {
+    if (!card) return [];
+    const list = (card.profiles ?? []).filter((p) => p.available || p.name === card.activeProfile);
+    return [...list.filter((p) => p.name !== 'off'), ...list.filter((p) => p.name === 'off')];
+  });
+
+  // Output dan mikrofon milik card ini (berubah mengikuti profil aktif).
+  const sinks = $derived(card ? (app.audio?.sinks ?? []).filter((n) => n.card === card.name) : []);
+  const sources = $derived(card ? (app.audio?.sources ?? []).filter((n) => n.card === card.name) : []);
+
+  function makeDefault(kind: 'sink' | 'source', n: audio.Node) {
+    act(
+      '',
+      () => (kind === 'sink' ? audio.Service.SetDefaultSink(n.name) : audio.Service.SetDefaultSource(n.name)),
+      `${d.name} jadi ${kind === 'sink' ? 'output' : 'input'} utama`,
+    );
+  }
+
+  const profileIcon = { a2dp: 'headphones', hfp: 'mic', off: 'power', '': 'speaker' } as const;
+
+  function setProfile(c: audio.Card, p: audio.Profile) {
+    if (p.name === c.activeProfile) return;
+    act('Mengganti profil…', () => audio.Service.SetCardProfile(c.name, p.name), `Profil: ${profileLabel(p)}`);
+  }
 
   const kind = $derived([info.majorClass, info.minorClass].filter(Boolean).join(' · ') || 'Tidak diketahui');
 
@@ -194,6 +225,72 @@
         <div class="sub-title">Riwayat 7 hari</div>
         <BatteryHistory points={history} hours={HISTORY_HOURS} />
       {/if}
+    </section>
+  {/if}
+
+  <!-- ===== Volume ===== -->
+  {#if sinks.length || sources.length}
+    <section class="card span-2">
+      <h3 class="pad-h">Volume</h3>
+      <div class="list">
+        {#each [...sinks.map((n) => ['sink', n] as const), ...sources.map((n) => ['source', n] as const)] as [k, n] (n.name)}
+          <div class="row vol-row">
+            <div class="row-icon" class:on={n.isDefault}><Icon name={k === 'sink' ? 'headphones' : 'mic'} size={18} /></div>
+            <div class="row-main">
+              <div class="row-sub">
+                <span class="row-title">{k === 'sink' ? 'Output' : 'Mikrofon'}</span>
+                {#if n.isDefault}
+                  <span class="badge accent">Utama</span>
+                {:else}
+                  <button class="link" disabled={!!busy} onclick={() => makeDefault(k, n)}>
+                    Jadikan {k === 'sink' ? 'output' : 'input'} utama
+                  </button>
+                {/if}
+              </div>
+              <VolumeControl kind={k} node={n} />
+            </div>
+          </div>
+        {/each}
+      </div>
+      {#if sinks.some((n) => !n.isDefault)}
+        <p class="faint small vol-note">
+          Tombol volume di keyboard dan panel desktop hanya mengatur output utama.
+        </p>
+      {/if}
+    </section>
+  {/if}
+
+  <!-- ===== Profil audio ===== -->
+  {#if card && profiles.length}
+    <section class="card span-2">
+      <div class="sec-head pad-h">
+        <h3>Profil audio</h3>
+        {#if profileHint(card)}<span class="faint small">{profileHint(card)}</span>{/if}
+      </div>
+      <div class="list" role="radiogroup" aria-label="Profil audio">
+        {#each profiles as p (p.name)}
+          {@const active = p.name === card.activeProfile}
+          <button class="row profile" role="radio" aria-checked={active} disabled={!!busy}
+            onclick={() => setProfile(card, p)}>
+            <div class="row-icon" class:on={active}><Icon name={profileIcon[profileKind(p.name)]} size={18} /></div>
+            <div class="row-main">
+              <div class="row-title">{profileLabel(p)}</div>
+              {#if p.name !== 'off'}
+                <div class="row-sub">
+                  {#if p.sources > 0}
+                    <span class="badge"><Icon name="mic" size={12} />Mikrofon</span>
+                  {:else}
+                    <span class="badge"><Icon name="mic-off" size={12} />Tanpa mikrofon</span>
+                  {/if}
+                  {#if profileKind(p.name) === 'a2dp'}<span class="faint">Kualitas tinggi</span>{/if}
+                  {#if profileKind(p.name) === 'hfp'}<span class="faint">Untuk panggilan</span>{/if}
+                </div>
+              {/if}
+            </div>
+            {#if active}<span class="badge ok"><Icon name="check" size={12} />Aktif</span>{/if}
+          </button>
+        {/each}
+      </div>
     </section>
   {/if}
 
@@ -497,6 +594,37 @@
 
   .setting {
     min-height: 56px;
+  }
+  .vol-row {
+    align-items: flex-start;
+    padding-top: 14px;
+  }
+  .vol-row .row-icon {
+    margin-top: 2px;
+  }
+  .vol-note {
+    margin: 0;
+    padding: 0 16px 14px;
+  }
+  .profile {
+    width: 100%;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    min-height: 56px;
+    cursor: pointer;
+  }
+  .profile:hover:not(:disabled) {
+    background: var(--surface-2);
+  }
+  .profile[aria-checked='true'] {
+    cursor: default;
+    background: var(--accent-soft);
+  }
+  .profile:disabled {
+    cursor: progress;
   }
   .list > .row + .row {
     border-top: 1px solid var(--border);

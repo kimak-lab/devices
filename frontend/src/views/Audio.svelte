@@ -1,6 +1,8 @@
 <script lang="ts">
   import * as audio from '../../bindings/devices/internal/audio';
+  import { profileHint, profileLabel } from '../lib/audio';
   import Icon, { type IconName } from '../lib/Icon.svelte';
+  import VolumeControl from '../lib/VolumeControl.svelte';
   import { app, run } from '../lib/store.svelte';
 
   type Kind = 'sink' | 'source';
@@ -11,37 +13,6 @@
   const cards = $derived(
     (st?.cards ?? []).filter((c) => c.profiles.filter((p) => p.available && p.name !== 'off').length > 1),
   );
-
-  // Selama slider digeser, tampilkan nilai lokal agar tidak "melompat"
-  // karena event dari backend yang datang terlambat.
-  let dragging = $state<Record<string, number>>({});
-  const lastSent: Record<string, number> = {};
-
-  function volumeOf(n: audio.Node): number {
-    return dragging[n.name] ?? n.volume;
-  }
-
-  function onInput(kind: Kind, n: audio.Node, value: number) {
-    dragging[n.name] = value;
-    const now = performance.now();
-    if (now - (lastSent[n.name] ?? 0) > 80) {
-      lastSent[n.name] = now;
-      setVolume(kind, n, value);
-    }
-  }
-
-  async function onChange(kind: Kind, n: audio.Node, value: number) {
-    await setVolume(kind, n, value);
-    delete dragging[n.name];
-  }
-
-  function setVolume(kind: Kind, n: audio.Node, value: number) {
-    return run(() => (kind === 'sink' ? svc.SetSinkVolume(n.name, value) : svc.SetSourceVolume(n.name, value)));
-  }
-
-  function toggleMute(kind: Kind, n: audio.Node) {
-    run(() => (kind === 'sink' ? svc.SetSinkMute(n.name, !n.mute) : svc.SetSourceMute(n.name, !n.mute)));
-  }
 
   function makeDefault(kind: Kind, n: audio.Node) {
     run(
@@ -69,18 +40,9 @@
     return ({ bluetooth: 'Bluetooth', usb: 'USB', pci: 'Internal' } as Record<string, string>)[bus] ?? bus;
   }
 
-  // Penjelasan singkat untuk profil Bluetooth yang sering membingungkan.
-  function profileHint(c: audio.Card): string {
-    if (c.bus !== 'bluetooth') return '';
-    if (c.activeProfile.startsWith('a2dp')) return 'A2DP: kualitas suara tinggi, mikrofon headset tidak aktif.';
-    if (c.activeProfile.startsWith('headset') || c.activeProfile.includes('hfp') || c.activeProfile.includes('hsp'))
-      return 'HFP/HSP: mikrofon aktif, kualitas suara lebih rendah (untuk panggilan).';
-    return '';
-  }
 </script>
 
 {#snippet nodeRow(kind: Kind, n: audio.Node)}
-  {@const vol = volumeOf(n)}
   <div class="row node" class:default={n.isDefault}>
     <button
       class="radio"
@@ -110,28 +72,7 @@
           </select>
         {/if}
       </div>
-      <div class="volume">
-        <button
-          class="btn ghost icon-only"
-          class:muted-btn={n.mute}
-          title={n.mute ? 'Nyalakan suara' : 'Bisukan'}
-          onclick={() => toggleMute(kind, n)}
-        >
-          <Icon name={n.mute ? (kind === 'sink' ? 'volume-x' : 'mic-off') : kind === 'sink' ? 'volume' : 'mic'} size={17} />
-        </button>
-        <input
-          type="range"
-          min="0"
-          max="150"
-          step="1"
-          value={vol}
-          class:dim={n.mute}
-          aria-label="Volume {n.description}"
-          oninput={(e) => onInput(kind, n, +e.currentTarget.value)}
-          onchange={(e) => onChange(kind, n, +e.currentTarget.value)}
-        />
-        <span class="vol" class:over={vol > 100}>{vol}%</span>
-      </div>
+      <VolumeControl {kind} node={n} />
     </div>
   </div>
 {/snippet}
@@ -177,7 +118,7 @@
           <select value={c.activeProfile} onchange={(e) => setProfile(c, e.currentTarget.value)} aria-label="Profil">
             {#each c.profiles as p (p.name)}
               {#if p.available || p.name === c.activeProfile}
-                <option value={p.name}>{p.name === 'off' ? 'Mati' : p.description}</option>
+                <option value={p.name}>{profileLabel(p)}</option>
               {/if}
             {/each}
           </select>
@@ -212,32 +153,6 @@
   .radio[aria-checked='true'] {
     border-color: var(--accent);
     background: radial-gradient(var(--accent) 0 4px, var(--surface) 5px);
-  }
-  .volume {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 4px;
-    max-width: 520px;
-  }
-  .volume .btn {
-    margin-left: -8px;
-  }
-  .muted-btn {
-    color: var(--danger);
-  }
-  input.dim {
-    opacity: 0.45;
-  }
-  .vol {
-    width: 44px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-    font-size: 13px;
-    color: var(--text-2);
-  }
-  .vol.over {
-    color: var(--warn);
   }
   .server {
     margin: 16px 4px 0;

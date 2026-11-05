@@ -6,6 +6,11 @@ export interface Card {
     "name": string;
     "description": string;
     "bus": string;
+
+    /**
+     * Alamat MAC perangkat Bluetooth pemilik card; kosong untuk card lain.
+     */
+    "address": string;
     "activeProfile": string;
     "profiles": Profile[] | null;
 }
