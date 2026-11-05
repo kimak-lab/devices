@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -13,9 +13,7 @@ import * as $models from "./models.js";
  * GetState mengembalikan output, input, dan card audio saat ini.
  */
 export function GetState(): $CancellablePromise<$models.State> {
-    return $Call.ByID(3577065311).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(3577065311);
 }
 
 /**
@@ -56,6 +54,3 @@ export function SetSourcePort(name: string, port: string): $CancellablePromise<v
 export function SetSourceVolume(name: string, percent: number): $CancellablePromise<void> {
     return $Call.ByID(1714373013, name, percent);
 }
-
-// Private type creation functions
-const $$createType0 = $models.State.createFrom;

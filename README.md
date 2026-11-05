@@ -4,7 +4,7 @@ Aplikasi desktop (Go + [Wails v3](https://v3.wails.io) + Svelte) untuk mengelola
 
 | Tab | Sumber data | Fitur |
 |-----|-------------|-------|
-| Bluetooth | BlueZ (D-Bus `org.bluez`) | Nyala/mati adapter, cari perangkat, pair (dengan dialog kode), hubungkan/putuskan, trusted, hapus pairing |
+| Bluetooth | BlueZ (D-Bus `org.bluez`) | Nyala/mati adapter, cari perangkat, pair (dengan dialog kode), hubungkan/putuskan, trusted, hapus pairing. Halaman detail per perangkat: ganti nama, blokir, Wake Allowed, kelas perangkat, ID vendor/produk, profil/UUID, baterai + riwayat 7 hari |
 | Baterai | UPower (D-Bus) | Baterai laptop (persen, status, estimasi, kesehatan) dan baterai perangkat periferal |
 | USB | sysfs `/sys/bus/usb/devices` + netlink uevent | Daftar perangkat live saat colok/cabut, kelas, kecepatan, driver, interface |
 | Audio | PipeWire lewat `pactl` | Output/input utama, volume, mute, port, profil card (mis. A2DP ↔ HFP) |

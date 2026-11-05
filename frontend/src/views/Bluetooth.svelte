@@ -1,7 +1,9 @@
 <script lang="ts">
   import * as bluetooth from '../../bindings/devices/internal/bluetooth';
   import Icon, { bluezIcon } from '../lib/Icon.svelte';
+  import { batteryInfo } from '../lib/bt';
   import { app, run } from '../lib/store.svelte';
+  import BluetoothDetail from './BluetoothDetail.svelte';
 
   const bt = bluetooth.Service;
 
@@ -9,6 +11,8 @@
   let busy = $state<Record<string, string>>({});
   let confirmRemove = $state<string | null>(null);
   let adapterBusy = $state(false);
+  // Path perangkat yang sedang dibuka di halaman detail.
+  let selected = $state<string | null>(null);
 
   const bs = $derived(app.bluetooth);
   const adapter = $derived(bs?.adapters[0] ?? null);
@@ -21,15 +25,11 @@
       .sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999)),
   );
 
-  // UPower sering punya baterai perangkat HID Bluetooth (mis. keyboard) yang
-  // tidak diekspos BlueZ lewat Battery1. Cocokkan lewat alamat MAC.
+  // Kembali ke daftar otomatis jika perangkat yang dibuka hilang (mis. dihapus).
+  const selectedDevice = $derived(devices.find((d) => d.path === selected) ?? null);
+
   function batteryOf(d: bluetooth.Device): number | null {
-    if (d.battery !== null) return d.battery;
-    const mac = d.address.toLowerCase();
-    const b = app.power?.batteries.find(
-      (x) => x.serial.toLowerCase() === mac || x.nativePath.toLowerCase().includes(mac),
-    );
-    return b ? Math.round(b.percentage) : null;
+    return batteryInfo(d)?.percentage ?? null;
   }
 
   async function act(d: bluetooth.Device, label: string, fn: () => Promise<void>, ok?: string) {
@@ -75,7 +75,8 @@
 
 {#snippet deviceRow(d: bluetooth.Device)}
   {@const bat = batteryOf(d)}
-  <div class="row">
+  <div class="row device">
+    <button class="open" onclick={() => (selected = d.path)} title="Lihat detail {d.name}">
     <div class="row-icon" class:on={d.connected}><Icon name={bluezIcon(d.icon)} /></div>
     <div class="row-main">
       <div class="row-title">{d.name}</div>
@@ -96,6 +97,7 @@
         <span class="mono faint">{d.address}</span>
       </div>
     </div>
+    </button>
 
     <div class="row-actions">
       {#if confirmRemove === d.path}
@@ -141,7 +143,9 @@
   </div>
 {/snippet}
 
-{#if !bs}
+{#if selectedDevice}
+  <BluetoothDetail device={selectedDevice} {adapter} onBack={() => (selected = null)} />
+{:else if !bs}
   <div class="empty">Memuat…</div>
 {:else if !bs.available}
   <div class="notice danger"><Icon name="alert" />{bs.error}</div>
@@ -220,6 +224,25 @@
 {/if}
 
 <style>
+  .device {
+    padding: 0 16px 0 0;
+  }
+  .open {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    min-height: 60px;
+    border: none;
+    background: transparent;
+    text-align: left;
+    border-radius: var(--radius) 0 0 var(--radius);
+  }
+  .open:hover .row-title {
+    color: var(--accent);
+  }
   .adapter .row {
     min-height: 68px;
   }

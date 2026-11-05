@@ -12,7 +12,11 @@
   let active = $state<number | null>(null);
   let showTable = $state(false);
 
-  const now = $derived(Math.round(Date.now() / 1000));
+  // Dihitung ulang setiap kali data baru datang.
+  const now = $derived.by(() => {
+    void points;
+    return Math.round(Date.now() / 1000);
+  });
   const t0 = $derived(now - hours * 3600);
   const visible = $derived(points.filter((p) => p.time >= t0));
 
@@ -105,7 +109,8 @@
   {#if visible.length < 2}
     <div class="empty-chart faint">Belum cukup riwayat untuk ditampilkan.</div>
   {:else}
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <!-- Grafik bisa difokus & dinavigasi dengan panah kiri/kanan; tabel tersedia di bawah. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <svg
       width={width}
       height={H}

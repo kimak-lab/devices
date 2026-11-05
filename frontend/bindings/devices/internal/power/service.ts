@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -14,22 +14,13 @@ import * as $models from "./models.js";
  * `hours` jam terakhir, urut dari yang terlama. Kosong jika UPower tidak
  * menyimpan riwayat untuk perangkat ini.
  */
-export function GetHistory(devicePath: string, hours: number): $CancellablePromise<$models.HistoryPoint[]> {
-    return $Call.ByID(122842683, devicePath, hours).then(($result: any) => {
-        return $$createType1($result);
-    });
+export function GetHistory(devicePath: string, hours: number): $CancellablePromise<$models.HistoryPoint[] | null> {
+    return $Call.ByID(122842683, devicePath, hours);
 }
 
 /**
  * GetState mengembalikan semua baterai yang terdeteksi UPower.
  */
 export function GetState(): $CancellablePromise<$models.State> {
-    return $Call.ByID(3488126282).then(($result: any) => {
-        return $$createType2($result);
-    });
+    return $Call.ByID(3488126282);
 }
-
-// Private type creation functions
-const $$createType0 = $models.HistoryPoint.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.State.createFrom;

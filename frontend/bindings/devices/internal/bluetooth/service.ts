@@ -3,7 +3,7 @@
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Create } from "@wailsio/runtime";
+import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -25,9 +25,7 @@ export function Disconnect(devicePath: string): $CancellablePromise<void> {
  * GetState mengembalikan snapshot adapter dan perangkat saat ini.
  */
 export function GetState(): $CancellablePromise<$models.State> {
-    return $Call.ByID(3620771779).then(($result: any) => {
-        return $$createType0($result);
-    });
+    return $Call.ByID(3620771779);
 }
 
 /**
@@ -92,6 +90,3 @@ export function StartDiscovery(adapterPath: string): $CancellablePromise<void> {
 export function StopDiscovery(adapterPath: string): $CancellablePromise<void> {
     return $Call.ByID(719455724, adapterPath);
 }
-
-// Private type creation functions
-const $$createType0 = $models.State.createFrom;
