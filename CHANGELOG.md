@@ -4,6 +4,8 @@ What changed for users in each version of Device Manager. The section of a versi
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-23
+
 ### Added
 
 - **System tray:** closing the window now keeps the app in the tray, if your desktop has one. From the tray menu you can connect paired Bluetooth devices, switch the audio output, and install a downloaded update. To quit when you close the window, as before, turn off **Keep running when closed** in **Settings**.
