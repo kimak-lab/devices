@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Menulis versi rilis ke metadata paket di build/.
+# Menulis versi rilis ke version.go dan metadata paket di build/.
 # Pemakaian: scripts/set-version.sh v1.2.3
 set -euo pipefail
 
@@ -21,6 +21,7 @@ replace() {
   }
 }
 
+replace ../version.go 's/^(const version = )"[^"]*"/$1"$ENV{FULL}"/m'
 replace linux/nfpm/nfpm.yaml 's/^version: "[^"]*"/version: "$ENV{FULL}"/m'
 replace windows/info.json 's/("(?:file_version|product_version|FileVersion|ProductVersion)": )"[^"]*"/$1"$ENV{CORE}"/g'
 replace windows/nsis/wails_tools.nsh 's/(!define INFO_PRODUCTVERSION )"[^"]*"/$1"$ENV{CORE}"/'

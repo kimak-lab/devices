@@ -16,6 +16,9 @@ import type * as bluetooth$0 from "../../../../../devices/internal/bluetooth/mod
 import type * as power$0 from "../../../../../devices/internal/power/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import type * as update$0 from "../../../../../devices/internal/update/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import type * as usb$0 from "../../../../../devices/internal/usb/models.js";
 
 declare module "@wailsio/runtime" {
@@ -25,6 +28,7 @@ declare module "@wailsio/runtime" {
             "battery:state": power$0.State;
             "bluetooth:pairing": bluetooth$0.PairingPrompt;
             "bluetooth:state": bluetooth$0.State;
+            "update:state": update$0.State;
             "usb:state": usb$0.State;
         }
     }

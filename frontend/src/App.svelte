@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import PairingDialog from './lib/PairingDialog.svelte';
+  import UpdateNotice from './lib/UpdateNotice.svelte';
   import { app, start, toasts } from './lib/store.svelte';
   import Bluetooth from './views/Bluetooth.svelte';
   import Battery from './views/Battery.svelte';
@@ -83,6 +84,10 @@
         </button>
       {/each}
     </nav>
+
+    {#if app.update?.version}
+      <UpdateNotice update={app.update} />
+    {/if}
   </aside>
 
   <main>

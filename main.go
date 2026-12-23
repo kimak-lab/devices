@@ -7,6 +7,7 @@ import (
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
 	"devices/internal/power"
+	"devices/internal/update"
 	"devices/internal/usb"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -22,6 +23,7 @@ func init() {
 	application.RegisterEvent[power.State](power.EventState)
 	application.RegisterEvent[usb.State](usb.EventState)
 	application.RegisterEvent[audio.State](audio.EventState)
+	application.RegisterEvent[update.State](update.EventState)
 }
 
 func main() {
@@ -40,6 +42,7 @@ func main() {
 			application.NewService(power.New(emit)),
 			application.NewService(usb.New(emit)),
 			application.NewService(audio.New(emit)),
+			application.NewService(update.New(emit, version)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

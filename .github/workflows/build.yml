@@ -70,10 +70,12 @@ jobs:
         include:
           - { name: linux-amd64, os: linux, arch: amd64, runner: ubuntu-24.04 }
           - { name: linux-arm64, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          # Ditahan dulu: fitur aplikasi baru mendukung Linux. Hapus tanda komentar
+          # untuk mengaktifkan lagi; langkah build-nya masih ada di bawah.
           # Build Windows tidak memakai CGO, jadi cukup cross-compile dari Linux.
-          - { name: windows-amd64, os: windows, arch: amd64, runner: ubuntu-24.04 }
-          - { name: windows-arm64, os: windows, arch: arm64, runner: ubuntu-24.04 }
-          - { name: macos-universal, os: darwin, arch: universal, runner: macos-latest }
+          # - { name: windows-amd64, os: windows, arch: amd64, runner: ubuntu-24.04 }
+          # - { name: windows-arm64, os: windows, arch: arm64, runner: ubuntu-24.04 }
+          # - { name: macos-universal, os: darwin, arch: universal, runner: macos-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -130,7 +132,12 @@ jobs:
               cp bin/devices.rpm "$out.rpm"
               cp bin/devices.pkg.tar.zst "$out.pkg.tar.zst"
               cp bin/devices-*.AppImage "$out.AppImage"
+              # Dipakai install.sh dan auto-update: arsip hanya boleh berisi binary.
               tar -czf "$out.tar.gz" -C bin devices
+              # Ikon untuk install.sh; cukup diunggah oleh satu job.
+              if [[ "${{ matrix.arch }}" == amd64 ]]; then
+                cp frontend/public/devices.png release/devices.png
+              fi
               ;;
             windows)
               cp bin/devices.exe "$out.exe"

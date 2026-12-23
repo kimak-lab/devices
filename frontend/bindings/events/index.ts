@@ -29,6 +29,11 @@ export const BluetoothPairing = "bluetooth:pairing";
 export const BluetoothState = "bluetooth:state";
 
 /**
+ * Name of the custom event "update:state".
+ */
+export const UpdateState = "update:state";
+
+/**
  * Name of the custom event "usb:state".
  */
 export const UsbState = "usb:state";

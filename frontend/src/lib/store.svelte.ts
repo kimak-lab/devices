@@ -3,7 +3,8 @@ import * as bluetooth from '../../bindings/devices/internal/bluetooth';
 import * as power from '../../bindings/devices/internal/power';
 import * as usb from '../../bindings/devices/internal/usb';
 import * as audio from '../../bindings/devices/internal/audio';
-import { AudioState, BatteryState, BluetoothPairing, BluetoothState, UsbState } from '../../bindings/events';
+import * as update from '../../bindings/devices/internal/update';
+import { AudioState, BatteryState, BluetoothPairing, BluetoothState, UpdateState, UsbState } from '../../bindings/events';
 
 // Global app state. Each section is loaded once at startup, then replaced as a
 // whole whenever the backend emits a change event.
@@ -13,6 +14,7 @@ export const app = $state({
   usb: null as usb.State | null,
   audio: null as audio.State | null,
   pairing: null as bluetooth.PairingPrompt | null,
+  update: null as update.State | null,
 });
 
 export const toasts = $state<{ id: number; kind: 'error' | 'info'; text: string }[]>([]);
@@ -54,6 +56,7 @@ export function start() {
   Events.On(BatteryState, (ev) => (app.power = ev.data));
   Events.On(UsbState, (ev) => (app.usb = ev.data));
   Events.On(AudioState, (ev) => (app.audio = ev.data));
+  Events.On(UpdateState, (ev) => (app.update = ev.data));
   Events.On(BluetoothPairing, (ev) => {
     app.pairing = ev.data.kind === 'close' ? null : ev.data;
   });
@@ -66,4 +69,5 @@ export function refreshAll() {
   power.Service.GetState().then((s) => (app.power = s));
   usb.Service.GetState().then((s) => (app.usb = s));
   audio.Service.GetState().then((s) => (app.audio = s));
+  update.Service.GetState().then((s) => (app.update = s));
 }

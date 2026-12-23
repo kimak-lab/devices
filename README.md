@@ -38,11 +38,46 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 
 ## Platform support
 
-Linux is the only supported platform. CI also builds Windows and macOS packages, but the features rely on Linux services, so those builds are not useful yet.
+Linux is the only supported platform. The features rely on Linux services, so Windows and macOS builds are on hold.
 
 ## Install
 
-There is no published release yet, so build the app from source. You need:
+### Linux
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kimak-lab/devices/main/install.sh | sh
+```
+
+This installs the latest release into `~/.local` for your user only. It asks for administrator rights only if GTK 4 or WebKitGTK 6.0 is missing. You need Ubuntu 24.04+, Debian 13+, or an equivalent distribution, on x86-64 or ARM64.
+
+To install a specific version, or to remove the app:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/kimak-lab/devices/main/install.sh | sh -s -- --version v1.2.3
+curl -fsSL https://raw.githubusercontent.com/kimak-lab/devices/main/install.sh | sh -s -- --uninstall
+```
+
+If you prefer a package, download it from the [releases page](https://github.com/kimak-lab/devices/releases) and install it (use `arm64` instead of `amd64` on ARM64):
+
+```bash
+sudo apt install ./devices-linux-amd64.deb            # Debian / Ubuntu
+sudo dnf install ./devices-linux-amd64.rpm            # Fedora
+sudo pacman -U ./devices-linux-amd64.pkg.tar.zst      # Arch Linux
+```
+
+### macOS and Windows
+
+Not supported yet. Bluetooth, battery, USB, and audio are all read from Linux services, so the app has nothing to show on these systems. See [Platform support](#platform-support).
+
+### Updates
+
+A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its checksum, and installs it when you quit or choose **Restart now**.
+
+If you installed a package (`.deb`, `.rpm`, or Arch Linux) or use the AppImage, the app only tells you when a new version is available. Builds from source never check for updates.
+
+### Build from source
+
+You need:
 
 - Go 1.26 or later
 - Node.js and npm (CI uses Node.js 24)
@@ -113,19 +148,22 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 
 ```
 main.go                 service and event registration, main window
-internal/               one package per service, plus debounce
+internal/               one package per service, plus debounce and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
 frontend/bindings/      generated TypeScript bindings (do not edit)
 build/                  build tasks and packaging for each platform
-scripts/set-version.sh  writes the release version into package metadata
+install.sh              installs the latest release for the current user
+scripts/set-version.sh  writes the release version into version.go and package metadata
 ```
 
 `wails3 dev` and `wails3 build` regenerate the bindings. To do it by hand, run `wails3 task common:generate:bindings`.
 
 ### Releasing
 
-Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, Arch Linux, and AppImage for Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases.
+Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, Arch Linux, and AppImage for Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
+
+Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, and `SHA256SUMS`, so keep those names.
 
 ## Contributing
 
