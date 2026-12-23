@@ -1,0 +1,3 @@
+Public keys that may sign releases, in PEM format. A release is accepted if any
+of them matches, so a new key can be added here before the old one is retired.
+scripts/sign-release.sh refuses to sign with a key that is not listed.

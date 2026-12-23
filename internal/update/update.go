@@ -82,6 +82,7 @@ type Service struct {
 	autoUpdate func() bool
 	exe        string
 	updater    *updater.Updater
+	provider   *signedProvider
 	ctx        context.Context // Ends when the app quits. Nil if not supported.
 	cancel     context.CancelFunc
 	done       chan struct{}
@@ -124,17 +125,11 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 }
 
 func (s *Service) init(u *updater.Updater, exe string) error {
-	provider, err := github.New(github.Config{
-		Repository:    repository,
-		BaseURL:       apiBase,
-		ChecksumAsset: "SHA256SUMS",
-		AssetMatcher:  matchAsset,
-		HTTPClient:    &http.Client{Timeout: downloadTimeout},
-	})
+	provider, err := newProvider(&http.Client{Timeout: downloadTimeout})
 	if err != nil {
 		return err
 	}
-	s.updater, s.exe = u, exe
+	s.updater, s.provider, s.exe = u, provider, exe
 	if err := u.Init(updater.Config{
 		CurrentVersion: s.version,
 		Providers:      []updater.Provider{provider},
@@ -212,9 +207,9 @@ func (s *Service) check(ctx context.Context, download func() bool) error {
 	if !install {
 		return nil
 	}
-	// The updater installs releases without a checksum, so refuse them here.
+	// The updater installs releases that are not verified, so refuse them here.
 	if rel.Verification == nil {
-		return failure{errDownload, fmt.Errorf("release %s has no checksum for %s", rel.Version, rel.Artifact.Filename)}
+		return failure{errDownload, s.provider.problem}
 	}
 	if err := s.updater.DownloadAndInstall(ctx); err != nil {
 		return failure{errDownload, err}

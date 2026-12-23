@@ -99,7 +99,7 @@ Not supported yet. Bluetooth, network, battery, USB, and audio are all read from
 
 ### Updates
 
-A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its checksum, and installs it when you quit or choose **Restart now**. Closing the window does not quit the app while it runs in the tray, so the tray menu offers the restart too.
+A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its signature, and installs it when you quit or choose **Restart now**. Closing the window does not quit the app while it runs in the tray, so the tray menu offers the restart too.
 
 To choose when to download, turn off **Automatic updates** in **Settings**. The app still checks and tells you about new versions, but it downloads one only when you choose **Download**. **Check now** looks for a new version right away.
 
@@ -201,7 +201,19 @@ scripts/set-version.sh  writes the release version into version.go and package m
 
 Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, and Arch Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
 
-Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, and `SHA256SUMS`, so keep those names.
+Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, `SHA256SUMS`, and `SHA256SUMS.sig`, so keep those names.
+
+#### Signing
+
+Automatic updates only install a release that is signed by a key listed in `internal/update/release.pub`. CI signs releases with the `RELEASE_KEY` secret of the `release` environment, and fails if the key is not listed. To set it up:
+
+```bash
+openssl genpkey -algorithm ed25519 -out release.pem
+openssl pkey -in release.pem -pubout >> internal/update/release.pub
+gh secret set RELEASE_KEY --env release < release.pem
+```
+
+In the repository settings, limit the `release` environment to `v*` tags and require a reviewer. Keep an offline copy of `release.pem`, and never commit it: installed copies cannot update themselves to a release signed with an unknown key. To replace the key, first publish a release that lists both keys.
 
 ## Contributing
 
