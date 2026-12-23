@@ -1,48 +1,75 @@
 :root {
-  --bg: #f6f6f8;
-  --sidebar: #ececf0;
-  --surface: #ffffff;
-  --surface-2: #f2f2f5;
-  --border: #e1e1e7;
-  --text: #1c1c22;
-  --text-2: #5d5d6b;
-  --text-3: #8b8b98;
-  --accent: #3a6ff7;
-  --accent-soft: #e6edff;
+  --bg: #e8edf5;
+  --shape-1: #a9c5ff;
+  --shape-2: #97e0da;
+  --shape-3: #c3d6ff;
+  /* Glass panels. Everything inside a panel uses the fills below without its own blur. */
+  --surface: rgb(255 255 255 / 0.62);
+  --surface-2: rgb(40 60 110 / 0.08);
+  --control: rgb(255 255 255 / 0.6);
+  --control-hover: rgb(255 255 255 / 0.95);
+  --track: rgb(40 55 95 / 0.42);
+  --popover: rgb(251 252 255 / 0.94);
+  --border: rgb(40 60 110 / 0.14);
+  --glass-border: rgb(255 255 255 / 0.7);
+  --glass-edge: rgb(255 255 255 / 0.9);
+  --text: #171b26;
+  --text-2: #434a5c;
+  --text-3: #4a5164;
+  --accent: #1f50cf;
+  --accent-soft: rgb(31 80 207 / 0.12);
   --accent-text: #ffffff;
-  --ok: #1f9d55;
-  --ok-soft: #e3f5ea;
-  --warn: #c27c0e;
-  --warn-soft: #fbf0dc;
-  --danger: #d43f3a;
-  --danger-soft: #fbe5e4;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 2px 8px rgb(0 0 0 / 0.04);
-  --radius: 12px;
-  --radius-sm: 8px;
+  --ok: #0c6233;
+  --ok-soft: rgb(12 98 51 / 0.12);
+  --warn: #7a4700;
+  --warn-soft: rgb(194 124 14 / 0.16);
+  --danger: #ab2420;
+  --danger-soft: rgb(212 63 58 / 0.13);
+  /* Brighter than the text colors above; for bars, not text. */
+  --ok-fill: #1f9d55;
+  --warn-fill: #c27c0e;
+  --danger-fill: #d43f3a;
+  --shadow: 0 8px 28px rgb(30 50 100 / 0.12);
+  --shadow-pop: 0 12px 36px rgb(30 50 100 / 0.24);
+  --radius: 16px;
+  --radius-sm: 10px;
   --mono: ui-monospace, 'JetBrains Mono', 'Ubuntu Mono', monospace;
   color-scheme: light;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #18181d;
-    --sidebar: #1f1f25;
-    --surface: #23232a;
-    --surface-2: #2b2b33;
-    --border: #34343d;
-    --text: #ececf1;
-    --text-2: #a6a6b4;
-    --text-3: #75757f;
-    --accent: #6b93ff;
-    --accent-soft: #273250;
-    --accent-text: #0e1220;
-    --ok: #4cc685;
-    --ok-soft: #1f3a2b;
-    --warn: #e7a83e;
-    --warn-soft: #3d3020;
-    --danger: #f06b66;
-    --danger-soft: #45252a;
-    --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+    /* Keep in sync with BackgroundColour in main.go. */
+    --bg: #10131c;
+    --shape-1: #1f3a8a;
+    --shape-2: #0c4a50;
+    --shape-3: #1b2f63;
+    --surface: rgb(28 33 48 / 0.58);
+    --surface-2: rgb(255 255 255 / 0.08);
+    --control: rgb(255 255 255 / 0.08);
+    --control-hover: rgb(255 255 255 / 0.15);
+    --track: rgb(255 255 255 / 0.28);
+    --popover: rgb(35 41 56 / 0.94);
+    --border: rgb(255 255 255 / 0.1);
+    --glass-border: rgb(255 255 255 / 0.12);
+    --glass-edge: rgb(255 255 255 / 0.16);
+    --text: #eef0f6;
+    --text-2: #b9c0d0;
+    --text-3: #a9b0c2;
+    --accent: #8fb0ff;
+    --accent-soft: rgb(107 147 255 / 0.2);
+    --accent-text: #0d1220;
+    --ok: #5fd698;
+    --ok-soft: rgb(76 198 133 / 0.16);
+    --warn: #f0b655;
+    --warn-soft: rgb(231 168 62 / 0.16);
+    --danger: #ff9591;
+    --danger-soft: rgb(240 107 102 / 0.18);
+    --ok-fill: var(--ok);
+    --warn-fill: var(--warn);
+    --danger-fill: var(--danger);
+    --shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+    --shadow-pop: 0 12px 36px rgb(0 0 0 / 0.5);
     color-scheme: dark;
   }
 }
@@ -51,11 +78,15 @@
   box-sizing: border-box;
 }
 
+/* Only on html: a background on body would cover the shapes behind the app. */
+html {
+  background: var(--bg);
+}
+
 html,
 body {
   margin: 0;
   height: 100%;
-  background: var(--bg);
   color: var(--text);
   font-family: system-ui, 'Cantarell', 'Ubuntu', sans-serif;
   font-size: 14px;
@@ -98,13 +129,13 @@ input {
   padding: 0 12px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--control);
   font-weight: 500;
   white-space: nowrap;
   transition: background 0.12s, border-color 0.12s;
 }
 .btn:hover:not(:disabled) {
-  background: var(--surface-2);
+  background: var(--control-hover);
 }
 .btn:disabled {
   opacity: 0.55;
@@ -129,23 +160,50 @@ input {
   border-color: transparent;
   background: transparent;
 }
+.btn.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
 .btn.icon-only {
   width: 32px;
   padding: 0;
   justify-content: center;
 }
 
-/* Cards and lists */
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font-size: 12.5px;
+  text-align: left;
+}
+.link:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Glass panels. Do not nest them: a blurred panel hides the page from the blur
+   of the panels inside it. */
+.glass,
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   border-radius: var(--radius);
-  box-shadow: var(--shadow);
+  box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow);
+  /* Older WebKit rejects var() in the prefixed property. */
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
 }
+
+/* Lists */
 
 .list {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+.card > .list {
+  border-radius: inherit;
 }
 .list > .row + .row {
   border-top: 1px solid var(--border);
@@ -253,7 +311,7 @@ input {
   border-radius: 999px;
   border: none;
   padding: 0;
-  background: var(--border);
+  background: var(--track);
   transition: background 0.15s;
 }
 .switch::after {
@@ -284,7 +342,7 @@ select {
   padding: 0 8px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--control);
   max-width: 260px;
 }
 
@@ -293,7 +351,7 @@ input[type='text'] {
   padding: 0 10px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--control);
   width: 100%;
   user-select: text;
 }
@@ -310,6 +368,39 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
+/* Full-width rows are clipped by .list, so their outline goes inside. */
+.list .row:focus-visible,
+.list .open:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+
+/* Label and value pairs */
+.facts {
+  margin: 0;
+  padding: 4px 16px 14px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.facts > div {
+  display: grid;
+  grid-template-columns: var(--label-width, 96px) 1fr;
+  gap: 10px;
+}
+.facts dt {
+  color: var(--text-3);
+}
+.facts dd {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 /* Empty states and notices */
 .notice {
   display: flex;
@@ -324,6 +415,14 @@ input:focus-visible {
 .notice.danger {
   background: var(--danger-soft);
   color: var(--danger);
+}
+/* Notices outside a card are glass panels themselves. */
+.notice.glass {
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.notice.glass.danger {
+  border-color: var(--danger);
 }
 .notice .icon {
   flex: none;
@@ -342,5 +441,27 @@ input:focus-visible {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* Solid panels where blur is missing or not wanted. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --surface: var(--popover);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface: var(--popover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

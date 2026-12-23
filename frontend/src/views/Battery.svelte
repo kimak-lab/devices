@@ -1,6 +1,8 @@
 <script lang="ts">
   import * as power from '../../bindings/devices/internal/power';
   import Icon, { type IconName } from '../lib/Icon.svelte';
+  import Meter from '../lib/Meter.svelte';
+  import { batteryLevel } from '../lib/bt';
   import { app } from '../lib/store.svelte';
 
   const st = $derived(app.power);
@@ -44,12 +46,6 @@
     pen: 'Stylus',
   };
 
-  function level(p: number): 'danger' | 'warn' | 'ok' {
-    if (p <= 15) return 'danger';
-    if (p <= 30) return 'warn';
-    return 'ok';
-  }
-
   function duration(sec: number): string {
     if (!sec) return '';
     const h = Math.floor(sec / 3600);
@@ -73,17 +69,10 @@
   }
 </script>
 
-{#snippet meter(b: power.Battery)}
-  {@const pct = Math.round(b.percentage)}
-  <div class="meter" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Battery level">
-    <div class="fill {level(pct)}" style="width: {pct}%"></div>
-  </div>
-{/snippet}
-
 {#if !st}
   <div class="empty">Loading…</div>
 {:else if !st.available}
-  <div class="notice danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
 {:else}
   {#each laptop as b (b.path)}
     {@const pct = Math.round(b.percentage)}
@@ -100,10 +89,10 @@
             {#if st.onAc}<span class="badge"><Icon name="plug" size={12} />Adapter plugged in</span>{/if}
           </div>
         </div>
-        <div class="big {level(pct)}">{pct}<span>%</span></div>
+        <div class="big {batteryLevel(pct)}">{pct}<span>%</span></div>
       </div>
-      {@render meter(b)}
-      <div class="facts">
+      <Meter value={pct} height={10} />
+      <div class="stats">
         {#if timeText(b)}<div><span class="faint">Estimate</span>{timeText(b)}</div>{/if}
         {#if b.energyRate}<div><span class="faint">Power</span>{b.energyRate.toFixed(1)} W</div>{/if}
         {#if b.capacity}<div><span class="faint">Health</span>{Math.round(b.capacity)}% of design capacity</div>{/if}
@@ -127,8 +116,8 @@
           </div>
         </div>
         <div class="side">
-          <div class="pct {level(pct)}">{pct}%</div>
-          {@render meter(b)}
+          <div class="pct {batteryLevel(pct)}">{pct}%</div>
+          <Meter value={pct} />
         </div>
       </div>
     {:else}
@@ -136,7 +125,7 @@
     {/each}
   </div>
 
-  <div class="notice" style="margin-top: 14px">
+  <div class="notice glass" style="margin-top: 14px">
     <Icon name="info" />
     <span>
       Devices not listed here have not reported their battery to the system. For Bluetooth
@@ -175,29 +164,6 @@
     color: var(--text-3);
     margin-left: 2px;
   }
-  .meter {
-    height: 8px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    overflow: hidden;
-  }
-  .hero .meter {
-    height: 10px;
-  }
-  .fill {
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.4s ease;
-  }
-  .fill.ok {
-    background: var(--ok);
-  }
-  .fill.warn {
-    background: var(--warn);
-  }
-  .fill.danger {
-    background: var(--danger);
-  }
   .big.danger,
   .pct.danger {
     color: var(--danger);
@@ -206,17 +172,17 @@
   .pct.warn {
     color: var(--warn);
   }
-  .facts {
+  .stats {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 28px;
     font-size: 13px;
   }
-  .facts div {
+  .stats div {
     display: flex;
     flex-direction: column;
   }
-  .facts .faint {
+  .stats .faint {
     font-size: 11.5px;
   }
   .side {
@@ -225,9 +191,6 @@
     flex-direction: column;
     gap: 6px;
     align-items: flex-end;
-  }
-  .side .meter {
-    width: 100%;
   }
   .pct {
     font-weight: 700;

@@ -201,16 +201,16 @@
   }
   .dot {
     fill: var(--accent);
-    stroke: var(--surface);
+    stroke: var(--popover);
     stroke-width: 2;
   }
   .tip {
     position: absolute;
     top: -6px;
     transform: translate(-50%, -100%);
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: 0 4px 14px rgb(0 0 0 / 0.12);
+    background: var(--popover);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-pop);
     border-radius: var(--radius-sm);
     padding: 6px 10px;
     pointer-events: none;
@@ -230,12 +230,7 @@
     font-size: 13px;
   }
   .link {
-    border: none;
-    background: none;
-    padding: 0;
     margin-top: 6px;
-    color: var(--accent);
-    font-size: 12.5px;
   }
   table {
     margin-top: 8px;

@@ -65,8 +65,12 @@
   onMount(start);
 </script>
 
+<div class="shapes" aria-hidden="true">
+  <span></span><span></span><span></span>
+</div>
+
 <div class="shell">
-  <aside class="sidebar">
+  <aside class="sidebar glass">
     <div class="brand">
       <img src="/devices.png" alt="" width="34" height="34" />
       <div>
@@ -125,16 +129,50 @@
 </div>
 
 <style>
+  /* Solid circles that give the glass panels something to blur. */
+  .shapes {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .shapes span {
+    position: absolute;
+    border-radius: 50%;
+  }
+  .shapes span:nth-child(1) {
+    width: 460px;
+    height: 460px;
+    top: -150px;
+    right: -90px;
+    background: var(--shape-1);
+  }
+  .shapes span:nth-child(2) {
+    width: 380px;
+    height: 380px;
+    bottom: -110px;
+    left: 90px;
+    background: var(--shape-2);
+  }
+  .shapes span:nth-child(3) {
+    width: 240px;
+    height: 240px;
+    bottom: 12%;
+    right: 14%;
+    background: var(--shape-3);
+  }
+
   .shell {
     display: grid;
-    grid-template-columns: 220px 1fr;
+    grid-template-columns: 232px 1fr;
     height: 100%;
   }
 
   .sidebar {
-    background: var(--sidebar);
-    border-right: 1px solid var(--border);
+    margin: 12px 0 12px 12px;
     padding: 18px 12px;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -177,9 +215,9 @@
     color: var(--text);
   }
   .nav-item.active {
-    background: var(--surface);
+    background: var(--control-hover);
     color: var(--text);
-    box-shadow: var(--shadow);
+    box-shadow: inset 0 1px 0 var(--glass-edge), 0 2px 8px rgb(0 0 0 / 0.08);
   }
   .nav-item.active :global(.icon) {
     color: var(--accent);
@@ -230,14 +268,14 @@
     align-items: flex-start;
     padding: 10px 14px;
     border-radius: var(--radius-sm);
-    background: var(--text);
-    color: var(--bg);
-    box-shadow: 0 6px 20px rgb(0 0 0 / 0.2);
+    border: 1px solid var(--glass-border);
+    background: var(--popover);
+    box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-pop);
     font-size: 13px;
     animation: rise 0.18s ease-out;
   }
   .toast.error {
-    background: var(--danger);
+    background: #b3261e;
     color: #fff;
   }
   .toast :global(.icon) {

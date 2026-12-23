@@ -48,7 +48,7 @@
 {#if !st}
   <div class="empty">Loading…</div>
 {:else if st.error}
-  <div class="notice danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
 {:else}
   <div class="toolbar">
     <span class="badge" class:ok={st.live} title={st.live ? 'Updated live via kernel uevents' : 'Updated every 3 seconds'}>
@@ -85,7 +85,7 @@
           <span class="chev" class:open={expanded[d.id]}><Icon name="chevron" size={16} /></span>
         </button>
         {#if expanded[d.id]}
-          <dl class="details">
+          <dl class="facts details">
             <div><dt>Location</dt><dd class="mono">Bus {d.bus} · Port {d.id} · Address {d.address}</dd></div>
             <div><dt>USB version</dt><dd>{d.usbVersion || '–'}</dd></div>
             {#if d.serial}<div><dt>Serial</dt><dd class="mono">{d.serial}</dd></div>{/if}
@@ -147,12 +147,6 @@
   .row:hover {
     background: var(--surface-2);
   }
-  .item:first-child .row {
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-  .item:last-child .row:not([aria-expanded='true']) {
-    border-radius: 0 0 var(--radius) var(--radius);
-  }
   .nested .row {
     padding-left: 34px;
   }
@@ -165,26 +159,8 @@
     transform: rotate(180deg);
   }
   .details {
-    margin: 0;
+    --label-width: 110px;
     padding: 2px 16px 14px 64px;
-    display: grid;
-    gap: 6px;
-    font-size: 13px;
-  }
-  .details div {
-    display: grid;
-    grid-template-columns: 110px 1fr;
-    gap: 12px;
-  }
-  dt {
-    color: var(--text-3);
-  }
-  dd {
-    margin: 0;
-    user-select: text;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 4px 14px;
   }
   .iface {
     white-space: nowrap;

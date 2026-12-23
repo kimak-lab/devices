@@ -4,6 +4,7 @@
   import * as power from '../../bindings/devices/internal/power';
   import * as audio from '../../bindings/devices/internal/audio';
   import BatteryHistory from '../lib/BatteryHistory.svelte';
+  import Meter from '../lib/Meter.svelte';
   import VolumeControl from '../lib/VolumeControl.svelte';
   import Icon, { bluezIcon } from '../lib/Icon.svelte';
   import { profileHint, profileKind, profileLabel } from '../lib/audio';
@@ -209,7 +210,7 @@
       <div class="bat-top">
         <div class="bat-big {lvl}">{battery.percentage}<span>%</span></div>
         <div class="bat-meter">
-          <div class="meter"><div class="fill {lvl}" style="width: {battery.percentage}%"></div></div>
+          <Meter value={battery.percentage} height={10} />
           {#if battery.upower?.state === 'fully-charged'}
             <span class="faint small">Fully charged</span>
           {:else if battery.upower?.state === 'charging'}
@@ -496,7 +497,7 @@
   }
   @media (max-width: 900px) {
     .grid {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 
@@ -554,26 +555,6 @@
     flex-direction: column;
     gap: 6px;
   }
-  .meter {
-    height: 10px;
-    border-radius: 999px;
-    background: var(--accent-soft);
-    overflow: hidden;
-  }
-  .fill {
-    height: 100%;
-    border-radius: inherit;
-    transition: width 0.4s ease;
-  }
-  .fill.ok {
-    background: var(--ok);
-  }
-  .fill.warn {
-    background: var(--warn);
-  }
-  .fill.danger {
-    background: var(--danger);
-  }
   .sub-title {
     font-size: 12px;
     font-weight: 600;
@@ -615,37 +596,10 @@
   .profile:disabled {
     cursor: progress;
   }
-  .list > .row + .row {
-    border-top: 1px solid var(--border);
-  }
   .danger-switch[aria-checked='true'] {
     background: var(--danger);
   }
 
-  .facts {
-    margin: 0;
-    padding: 4px 16px 14px;
-    display: grid;
-    gap: 8px;
-    font-size: 13px;
-  }
-  .facts div {
-    display: grid;
-    grid-template-columns: 96px 1fr;
-    gap: 10px;
-  }
-  dt {
-    color: var(--text-3);
-  }
-  dd {
-    margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 10px;
-    user-select: text;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .copy {
     border: none;
     background: none;
@@ -693,13 +647,5 @@
     margin: 0 4px;
     font-size: 11.5px;
     user-select: text;
-  }
-  .link {
-    border: none;
-    background: none;
-    padding: 0;
-    color: var(--accent);
-    font-size: 12.5px;
-    text-align: left;
   }
 </style>

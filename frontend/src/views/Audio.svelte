@@ -80,9 +80,9 @@
 {#if !st}
   <div class="empty">Loading…</div>
 {:else if !st.available}
-  <div class="notice danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
 {:else}
-  {#if st.error}<div class="notice danger" style="margin-bottom: 14px"><Icon name="alert" />{st.error}</div>{/if}
+  {#if st.error}<div class="notice glass danger" style="margin-bottom: 14px"><Icon name="alert" />{st.error}</div>{/if}
 
   <div class="section-title">Output</div>
   <div class="card list" role="radiogroup" aria-label="Output">
@@ -146,13 +146,21 @@
     height: 18px;
     margin-top: 9px;
     border-radius: 50%;
-    border: 2px solid var(--border);
-    background: var(--surface);
+    border: 2px solid var(--track);
+    background: var(--control);
     padding: 0;
+    display: grid;
+    place-items: center;
   }
   .radio[aria-checked='true'] {
     border-color: var(--accent);
-    background: radial-gradient(var(--accent) 0 4px, var(--surface) 5px);
+  }
+  .radio[aria-checked='true']::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
   }
   .server {
     margin: 16px 4px 0;

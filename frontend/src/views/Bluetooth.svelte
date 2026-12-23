@@ -148,9 +148,9 @@
 {:else if !bs}
   <div class="empty">Loading…</div>
 {:else if !bs.available}
-  <div class="notice danger"><Icon name="alert" />{bs.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{bs.error}</div>
 {:else if !adapter}
-  <div class="notice"><Icon name="info" />No Bluetooth adapter detected.</div>
+  <div class="notice glass"><Icon name="info" />No Bluetooth adapter detected.</div>
 {:else}
   <div class="card adapter">
     <div class="row">
@@ -183,7 +183,7 @@
   </div>
 
   {#if !adapter.powered}
-    <div class="notice" style="margin-top: 14px">
+    <div class="notice glass" style="margin-top: 14px">
       <Icon name="power" />Turn on Bluetooth to connect devices.
     </div>
   {/if}
@@ -238,7 +238,6 @@
     border: none;
     background: transparent;
     text-align: left;
-    border-radius: var(--radius) 0 0 var(--radius);
   }
   .open:hover .row-title {
     color: var(--accent);

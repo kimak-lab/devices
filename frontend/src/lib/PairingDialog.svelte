@@ -101,6 +101,8 @@
   .dialog {
     width: min(420px, calc(100vw - 32px));
     padding: 22px;
+    background: var(--popover);
+    box-shadow: inset 0 1px 0 var(--glass-edge), var(--shadow-pop);
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -131,9 +133,10 @@
     justify-content: flex-end;
     gap: 8px;
   }
+  /* Not opacity: that would turn off the dialog's blur while it runs. */
   @keyframes fade {
     from {
-      opacity: 0;
+      background-color: transparent;
     }
   }
 </style>

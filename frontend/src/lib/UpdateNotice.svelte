@@ -20,7 +20,7 @@
   }
 </script>
 
-<div class="card update" role="status">
+<div class="update" role="status">
   <div class="title">Version {update.version} {update.ready ? 'is ready' : 'is available'}</div>
   {#if update.ready}
     <p>It will be installed when you quit.</p>
@@ -37,6 +37,9 @@
   .update {
     margin-top: auto;
     padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
     display: flex;
     flex-direction: column;
     gap: 8px;
