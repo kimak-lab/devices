@@ -4,6 +4,8 @@ What changed for users in each version of Device Manager. The section of a versi
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-23
+
 ### Changed
 
 - The app uses much less memory in the tray: closing the window now also stops the web view behind it. Opening the window from the tray takes a moment longer.
