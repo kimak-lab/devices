@@ -112,7 +112,8 @@ jobs:
 
       - name: Package (Windows)
         if: matrix.os == 'windows'
-        run: wails3 package GOOS=windows ARCH=${{ matrix.arch }}
+        # Harus GOARCH: wails3 mengabaikan ARCH=... dan memakai arsitektur host.
+        run: wails3 package GOOS=windows GOARCH=${{ matrix.arch }}
 
       - name: Package (macOS)
         if: matrix.os == 'darwin'
@@ -134,7 +135,7 @@ jobs:
               ;;
             windows)
               cp bin/devices.exe "$out.exe"
-              cp bin/devices-*-installer.exe "$out-installer.exe"
+              cp bin/devices-${{ matrix.arch }}-installer.exe "$out-installer.exe"
               ;;
             darwin)
               cp bin/devices.dmg "$out.dmg"
