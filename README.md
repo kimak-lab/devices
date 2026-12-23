@@ -62,6 +62,7 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 **Settings**
 - Open the app at login
 - Choose whether closing the window quits the app, and when a battery counts as low
+- Use the app in English or Indonesian, and follow the language of the system or choose one
 - Follow the system theme, or always use the light or dark one
 - Check for updates, and choose whether they download automatically
 
@@ -187,7 +188,7 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 ```
 main.go                 service and event registration, main window
 desktop.go              tray, notifications, and single instance
-internal/               one package per service, plus alerts, debounce, hwids, settings, tray, and update
+internal/               one package per service, plus alerts, debounce, hwids, i18n, settings, tray, and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
 frontend/bindings/      generated TypeScript bindings (do not edit)
@@ -197,6 +198,10 @@ scripts/set-version.sh  writes the release version into version.go and package m
 ```
 
 `wails3 dev` and `wails3 build` regenerate the bindings. To do it by hand, run `wails3 task common:generate:bindings`.
+
+### Translations
+
+English is written in the code. In the frontend, wrap text in `t('…')` and add its translation to `frontend/src/lib/locales/id.ts`; `npm run check` fails if it is missing. Messages of the Go services, the tray menu, and notifications are translated in `internal/i18n/id.json`, which a test compares with the source code.
 
 ### Releasing
 

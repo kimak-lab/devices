@@ -4,7 +4,7 @@
   import LineChart from '../lib/LineChart.svelte';
   import Meter from '../lib/Meter.svelte';
   import NodeVolume from '../lib/NodeVolume.svelte';
-  import { kindIcon, kindLabel, stateLabel, timeText } from '../lib/battery';
+  import { kindIcon, kindText, stateText, timeText } from '../lib/battery';
   import { batteryInfo, batteryLevel, upowerBattery } from '../lib/bt';
   import { rate, signal, speed, status } from '../lib/network';
   import {
@@ -21,6 +21,7 @@
   import { app, run } from '../lib/store.svelte';
   import { watchTraffic } from '../lib/traffic.svelte';
   import { usbIcon } from '../lib/usb';
+  import { t, tr } from '../lib/i18n.svelte';
 
   type Target = 'performance' | 'bluetooth' | 'network' | 'battery' | 'usb' | 'audio';
   type Item = {
@@ -61,7 +62,7 @@
   const batteries = $derived(app.power?.batteries ?? []);
   const laptop = $derived(batteries.filter((b) => b.powerSupply));
   const peripherals = $derived(batteries.filter((b) => !b.powerSupply));
-  const laptopName = (model: string) => (model === 'Primary' ? 'Laptop battery' : model);
+  const laptopName = (model: string) => (model === 'Primary' ? t('Laptop battery') : tr(model));
 
   // Sound
   const sink = $derived((app.audio?.sinks ?? []).find((n) => n.isDefault));
@@ -112,7 +113,7 @@
         key: b.path,
         name: b.model,
         icon: kindIcon[b.kind] ?? 'battery',
-        via: kindLabel[b.kind] ?? 'Wireless',
+        via: kindText(b.kind) || t('Wireless'),
         battery: Math.round(b.percentage),
         charging: b.state === 'charging',
         tab: 'battery',
@@ -126,7 +127,7 @@
     ...laptop
       .filter((b) => b.state === 'discharging' && b.percentage <= lowBattery)
       .map((b) => ({ key: b.path, name: laptopName(b.model), battery: Math.round(b.percentage), tab: 'battery' as Target })),
-    ...items.flatMap((i) => (i.battery !== null && i.battery <= lowBattery && !i.charging ? [{ key: i.key, name: `${i.name} battery`, battery: i.battery, tab: i.tab }] : [])),
+    ...items.flatMap((i) => (i.battery !== null && i.battery <= lowBattery && !i.charging ? [{ key: i.key, name: t('{name} battery', { name: i.name }), battery: i.battery, tab: i.tab }] : [])),
   ]);
 </script>
 
@@ -140,7 +141,7 @@
   <section class="card panel">
     {@render heading(title, 'performance')}
     <div class="big">{value}<span>%</span></div>
-    <LineChart {points} label="{title} usage" height={56} compact />
+    <LineChart {points} label={t('{title} usage', { title })} height={56} compact />
     <div class="row-sub">
       {#each details.filter(Boolean) as d, i (i)}<span class:faint={i > 0}>{d}</span>{/each}
     </div>
@@ -150,8 +151,8 @@
 {#each low as l (l.key)}
   <div class="notice glass danger low">
     <Icon name="alert" />
-    <span>{l.name} is low ({l.battery}%)</span>
-    <button class="link" onclick={() => onOpen(l.tab)}>View</button>
+    <span>{t('{name} is low ({level}%)', { name: l.name, level: l.battery })}</span>
+    <button class="link" onclick={() => onOpen(l.tab)}>{t('View')}</button>
   </div>
 {/each}
 
@@ -164,7 +165,7 @@
       <Meter value={pct} height={10} />
       <div class="row-sub">
         <span class="inline">
-          {#if b.state === 'charging'}<Icon name="zap" size={13} />{/if}{stateLabel[b.state] ?? b.state}
+          {#if b.state === 'charging'}<Icon name="zap" size={13} />{/if}{stateText(b.state)}
         </span>
         {#if timeText(b)}<span class="faint">{timeText(b)}</span>{/if}
       </div>
@@ -173,7 +174,7 @@
 
   <section class="card panel">
     <div class="panel-top">
-      {@render heading('Network', 'network')}
+      {@render heading(t('Network'), 'network')}
       {#if net?.available && hasWifi}
         <span class="faint small">Wi-Fi</span>
         <button
@@ -188,9 +189,9 @@
     </div>
 
     {#if !net}
-      <div class="muted">Loading…</div>
+      <div class="muted">{t('Loading…')}</div>
     {:else if !net.available}
-      <div class="muted">{net.error}</div>
+      <div class="muted">{tr(net.error)}</div>
     {:else}
       {#each online as d (d.path)}
         {@const active = (d.networks ?? []).find((n) => n.active)}
@@ -200,23 +201,23 @@
           <div class="row-sub">
             <span>{d.kind === 'wifi' ? 'Wi-Fi' : 'Ethernet'}</span>
             {#if active}<span class="faint">{signal(active.strength)}</span>{/if}
-            {#if d.speedMbps}<span class="faint" title="Link speed">{speed(d.speedMbps)} link</span>{/if}
+            {#if d.speedMbps}<span class="faint" title={t('Link speed')}>{t('{speed} link', { speed: speed(d.speedMbps) })}</span>{/if}
           </div>
           <dl class="rates">
             <div>
-              <dt><Icon name="arrow-down" size={14} />Download</dt>
+              <dt><Icon name="arrow-down" size={14} />{t('Download')}</dt>
               <dd>{r ? rate(r.down) : '–'}</dd>
             </div>
             <div>
-              <dt><Icon name="arrow-up" size={14} />Upload</dt>
+              <dt><Icon name="arrow-up" size={14} />{t('Upload')}</dt>
               <dd>{r ? rate(r.up) : '–'}</dd>
             </div>
           </dl>
         </div>
       {:else}
         <div>
-          <div class="row-title">{pending ? status(pending) : 'Not connected'}</div>
-          <div class="row-sub">{adapters.length ? 'Open Network to connect.' : 'No Ethernet or Wi-Fi adapter detected.'}</div>
+          <div class="row-title">{pending ? status(pending) : t('Not connected')}</div>
+          <div class="row-sub">{adapters.length ? t('Open Network to connect.') : t('No Ethernet or Wi-Fi adapter detected.')}</div>
         </div>
       {/each}
     {/if}
@@ -228,43 +229,43 @@
     celsius(usage?.cpu.temperature),
     clock(usage?.cpu.mhz),
   ])}
-  {@render usageCard('Memory', percent(usage && memoryUsage(usage)), perf.points(memoryUsage), [
+  {@render usageCard(t('Memory'), percent(usage && memoryUsage(usage)), perf.points(memoryUsage), [
     usedOf(usage?.memory.used, usage?.memory.total),
   ])}
   {#each gpus as g (g.id)}
     {@const u = gpuSample(usage, g.id)}
     {@render usageCard(gpus.length > 1 ? `GPU (${g.vendor})` : 'GPU', percent(u?.usage), perf.points(gpuUsage(g.id)), [
-      u?.asleep ? 'Asleep' : celsius(u?.temperature),
+      u?.asleep ? t('Asleep') : celsius(u?.temperature),
     ])}
   {/each}
 </div>
 
 {#if app.audio}
   <section class="card panel sound">
-    {@render heading('Sound', 'audio')}
+    {@render heading(t('Sound'), 'audio')}
     {#if !app.audio.available}
-      <div class="muted">{app.audio.error}</div>
+      <div class="muted">{tr(app.audio.error)}</div>
     {:else}
       {#if sink}
         <div class="channel">
-          <div class="channel-name"><span class="faint small">Output</span><div class="row-title">{sink.description}</div></div>
+          <div class="channel-name"><span class="faint small">{t('Output')}</span><div class="row-title">{sink.description}</div></div>
           <NodeVolume kind="sink" node={sink} />
         </div>
       {/if}
       {#if source}
         <div class="channel">
-          <div class="channel-name"><span class="faint small">Input</span><div class="row-title">{source.description}</div></div>
+          <div class="channel-name"><span class="faint small">{t('Input')}</span><div class="row-title">{source.description}</div></div>
           <NodeVolume kind="source" node={source} />
         </div>
       {/if}
-      {#if !sink && !source}<div class="muted">No default output or input.</div>{/if}
+      {#if !sink && !source}<div class="muted">{t('No default output or input.')}</div>{/if}
     {/if}
   </section>
 {/if}
 
 <div class="section-title">
-  Connected devices
-  {#if bluetoothOff}<button class="link off" onclick={() => onOpen('bluetooth')}>Bluetooth is off</button>{/if}
+  {t('Connected devices')}
+  {#if bluetoothOff}<button class="link off" onclick={() => onOpen('bluetooth')}>{t('Bluetooth is off')}</button>{/if}
 </div>
 <div class="card list">
   {#each items as i (i.key)}
@@ -284,7 +285,7 @@
       {/if}
     </button>
   {:else}
-    <div class="empty">{app.bluetooth && app.usb ? 'No Bluetooth or USB devices connected.' : 'Loading…'}</div>
+    <div class="empty">{app.bluetooth && app.usb ? t('No Bluetooth or USB devices connected.') : t('Loading…')}</div>
   {/each}
 </div>
 

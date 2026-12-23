@@ -2,12 +2,12 @@
 package alerts
 
 import (
-	"fmt"
 	"math"
 	"strings"
 	"sync"
 
 	"devices/internal/bluetooth"
+	"devices/internal/i18n"
 	"devices/internal/power"
 	"devices/internal/update"
 )
@@ -29,6 +29,7 @@ type Message struct {
 type Alerts struct {
 	send     func(Message)
 	settings func() (enabled bool, lowBattery int)
+	language func() i18n.Language
 
 	mu        sync.Mutex
 	power     power.State
@@ -39,8 +40,8 @@ type Alerts struct {
 
 // New returns Alerts that show messages through send, which must not block.
 // settings returns whether to report batteries, and the level that is low.
-func New(send func(Message), settings func() (enabled bool, lowBattery int)) *Alerts {
-	return &Alerts{send: send, settings: settings, warned: map[string]bool{}}
+func New(send func(Message), settings func() (enabled bool, lowBattery int), language func() i18n.Language) *Alerts {
+	return &Alerts{send: send, settings: settings, language: language, warned: map[string]bool{}}
 }
 
 // Update handles the payload of a state event. Other events are ignored.
@@ -57,10 +58,11 @@ func (a *Alerts) Update(state any) {
 	case update.State:
 		if st.Ready && st.Version != a.ready {
 			a.ready = st.Version
+			lang := a.language()
 			a.send(Message{
 				ID:    "update",
-				Title: fmt.Sprintf("Version %s is ready", st.Version),
-				Body:  "It will be installed when you quit or restart Device Manager.",
+				Title: lang.T("Version %s is ready", st.Version),
+				Body:  lang.T("It will be installed when you quit or restart Device Manager."),
 			})
 		}
 	}
@@ -71,6 +73,7 @@ func (a *Alerts) checkBatteries() {
 	if !enabled {
 		return
 	}
+	lang := a.language()
 	for _, b := range batteries(a.power, a.bluetooth) {
 		switch {
 		case b.charging || b.percent > limit+rearm:
@@ -79,8 +82,8 @@ func (a *Alerts) checkBatteries() {
 			a.warned[b.key] = true
 			a.send(Message{
 				ID:    "battery " + b.key,
-				Title: fmt.Sprintf("%s battery is low", b.name),
-				Body:  fmt.Sprintf("%d%% remaining", b.percent),
+				Title: lang.T("%s battery is low", b.name),
+				Body:  lang.T("%d%% remaining", b.percent),
 			})
 		}
 	}

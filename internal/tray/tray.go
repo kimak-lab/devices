@@ -12,6 +12,7 @@ import (
 
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
+	"devices/internal/i18n"
 	"devices/internal/update"
 
 	"github.com/godbus/dbus/v5"
@@ -30,6 +31,8 @@ type Actions struct {
 	// SetConnected connects or disconnects a Bluetooth device.
 	SetConnected func(path string, connected bool) error
 	SetOutput    func(name string) error
+	// Language returns the language of the menu.
+	Language func() i18n.Language
 	// Failed tells the user that an action did not work.
 	Failed func(error)
 }
@@ -83,7 +86,7 @@ func (t *Tray) Run(ctx context.Context, app *application.App, icon []byte) {
 	var shown []item
 	for {
 		t.mu.Lock()
-		items := items(t.bluetooth, t.audio, t.update)
+		items := items(t.actions.Language(), t.bluetooth, t.audio, t.update)
 		t.mu.Unlock()
 		// Replacing the menu can close it, so only do that if it is different.
 		if menu == nil || !slices.Equal(items, shown) {
@@ -118,6 +121,11 @@ func (t *Tray) Update(state any) {
 		return
 	}
 	t.mu.Unlock()
+	t.Refresh()
+}
+
+// Refresh updates the menu, such as after a change of the language.
+func (t *Tray) Refresh() {
 	select {
 	case t.changed <- struct{}{}:
 	default:
@@ -145,8 +153,8 @@ type item struct {
 }
 
 // items returns the content of the menu.
-func items(bs bluetooth.State, as audio.State, us update.State) []item {
-	out := []item{{kind: show, label: "Open Device Manager"}}
+func items(lang i18n.Language, bs bluetooth.State, as audio.State, us update.State) []item {
+	out := []item{{kind: show, label: lang.T("Open Device Manager")}}
 
 	powered := slices.ContainsFunc(bs.Adapters, func(a bluetooth.Adapter) bool { return a.Powered })
 	var devices []item
@@ -164,7 +172,7 @@ func items(bs bluetooth.State, as audio.State, us update.State) []item {
 	}
 
 	if len(as.Sinks) > 0 {
-		out = append(out, item{kind: separator}, item{kind: header, label: "Sound output"})
+		out = append(out, item{kind: separator}, item{kind: header, label: lang.T("Sound output")})
 		for _, n := range as.Sinks {
 			out = append(out, item{output, n.Description, n.Name, n.IsDefault})
 		}
@@ -172,9 +180,9 @@ func items(bs bluetooth.State, as audio.State, us update.State) []item {
 
 	out = append(out, item{kind: separator})
 	if us.Ready {
-		out = append(out, item{kind: restart, label: "Restart to update to " + us.Version})
+		out = append(out, item{kind: restart, label: lang.T("Restart to update to %s", us.Version)})
 	}
-	return append(out, item{kind: quit, label: "Quit"})
+	return append(out, item{kind: quit, label: lang.T("Quit")})
 }
 
 func (t *Tray) build(items []item) *application.Menu {

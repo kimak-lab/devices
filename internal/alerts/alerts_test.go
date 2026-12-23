@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"devices/internal/bluetooth"
+	"devices/internal/i18n"
 	"devices/internal/power"
 	"devices/internal/update"
 )
@@ -14,7 +15,8 @@ const mac = "00:00:5E:00:53:01"
 func newAlerts(enabled *bool) (*Alerts, *[]string) {
 	var sent []string
 	a := New(func(m Message) { sent = append(sent, m.Title+": "+m.Body) },
-		func() (bool, int) { return *enabled, 15 })
+		func() (bool, int) { return *enabled, 15 },
+		func() i18n.Language { return i18n.English })
 	return a, &sent
 }
 

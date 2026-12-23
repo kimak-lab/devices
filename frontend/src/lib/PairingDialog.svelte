@@ -2,6 +2,7 @@
   import * as bluetooth from '../../bindings/devices/internal/bluetooth';
   import Icon from './Icon.svelte';
   import { app } from './store.svelte';
+  import { t } from './i18n.svelte';
 
   let { prompt }: { prompt: bluetooth.PairingPrompt } = $props();
 
@@ -10,15 +11,15 @@
   const info = $derived.by(() => {
     switch (prompt.kind) {
       case 'confirm':
-        return { title: 'Confirm pairing code', text: 'Make sure the code below matches the one shown on the device.' };
+        return { title: t('Confirm pairing code'), text: t('Make sure the code below matches the one shown on the device.') };
       case 'authorize':
-        return { title: 'Allow pairing?', text: 'This device is asking to pair with your laptop.' };
+        return { title: t('Allow pairing?'), text: t('This device is asking to pair with your laptop.') };
       case 'display':
-        return { title: 'Type this code on the device', text: 'Type the following code on the device, then press Enter if it is a keyboard.' };
+        return { title: t('Type this code on the device'), text: t('Type the following code on the device, then press Enter if it is a keyboard.') };
       case 'enter-pin':
-        return { title: 'Enter PIN', text: 'Enter the device PIN (often 0000 or 1234, check its manual).' };
+        return { title: t('Enter PIN'), text: t('Enter the device PIN (often 0000 or 1234, check its manual).') };
       default:
-        return { title: 'Enter passkey', text: 'Enter the 6-digit passkey shown on the device.' };
+        return { title: t('Enter passkey'), text: t('Enter the 6-digit passkey shown on the device.') };
     }
   });
 
@@ -76,13 +77,13 @@
 
     <div class="actions">
       {#if needsAnswer}
-        <button class="btn" onclick={() => answer(false)}>Reject</button>
+        <button class="btn" onclick={() => answer(false)}>{t('Reject')}</button>
         <button class="btn primary" disabled={needsInput && !value.trim()} onclick={() => answer(true)}>
           <Icon name="check" size={16} />
-          {prompt.kind === 'confirm' ? 'Codes match' : 'Continue'}
+          {prompt.kind === 'confirm' ? t('Codes match') : t('Continue')}
         </button>
       {:else}
-        <button class="btn" onclick={cancel}>Cancel pairing</button>
+        <button class="btn" onclick={cancel}>{t('Cancel pairing')}</button>
       {/if}
     </div>
   </div>

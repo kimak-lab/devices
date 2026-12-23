@@ -2,6 +2,7 @@
   import * as network from '../../bindings/devices/internal/network';
   import Icon from './Icon.svelte';
   import { errorText, toast } from './store.svelte';
+  import { t } from './i18n.svelte';
 
   let {
     devicePath,
@@ -25,7 +26,7 @@
     error = '';
     try {
       await network.Service.Connect(devicePath, target.apPath, password);
-      toast(`Connected to ${target.ssid}`);
+      toast(t('Connected to {name}', { name: target.ssid }));
       onClose();
     } catch (err) {
       error = errorText(err);
@@ -50,7 +51,7 @@
     <div class="head">
       <div class="row-icon on"><Icon name="wifi" /></div>
       <div>
-        <div id="wifi-title" class="title">Enter Wi-Fi password</div>
+        <div id="wifi-title" class="title">{t('Enter Wi-Fi password')}</div>
         <div class="muted">{target.ssid}</div>
       </div>
     </div>
@@ -65,12 +66,12 @@
         autocomplete="off"
         spellcheck="false"
         maxlength="64"
-        aria-label="Password"
-        placeholder="Password"
+        aria-label={t('Password')}
+        placeholder={t('Password')}
         disabled={connecting}
       />
       <button class="link" type="button" onclick={() => (visible = !visible)}>
-        {visible ? 'Hide password' : 'Show password'}
+        {visible ? t('Hide password') : t('Show password')}
       </button>
 
       {#if error}
@@ -78,12 +79,12 @@
       {/if}
 
       <div class="actions">
-        <button class="btn" type="button" onclick={cancel}>Cancel</button>
+        <button class="btn" type="button" onclick={cancel}>{t('Cancel')}</button>
         <button class="btn primary" type="submit" disabled={!valid || connecting}>
           {#if connecting}
-            <Icon name="loader" size={16} class="spin" />Connecting…
+            <Icon name="loader" size={16} class="spin" />{t('Connecting…')}
           {:else}
-            <Icon name="link" size={16} />Connect
+            <Icon name="link" size={16} />{t('Connect')}
           {/if}
         </button>
       </div>

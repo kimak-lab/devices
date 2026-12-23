@@ -1,9 +1,10 @@
 import type * as network from '../../bindings/devices/internal/network';
+import { t } from './i18n.svelte';
 
 export function signal(strength: number): string {
-  if (strength >= 65) return 'Strong signal';
-  if (strength >= 40) return 'Fair signal';
-  return 'Weak signal';
+  if (strength >= 65) return t('Strong signal');
+  if (strength >= 40) return t('Fair signal');
+  return t('Weak signal');
 }
 
 export function speed(mbps: number): string {
@@ -13,19 +14,19 @@ export function speed(mbps: number): string {
 export function status(d: network.Device): string {
   switch (d.state) {
     case 'connected':
-      return 'Connected';
+      return t('Connected');
     case 'connecting':
-      return 'Connecting…';
+      return t('Connecting…');
     case 'disconnecting':
-      return 'Disconnecting…';
+      return t('Disconnecting…');
     case 'unavailable':
-      return d.kind === 'ethernet' ? 'Cable unplugged' : 'Unavailable';
+      return d.kind === 'ethernet' ? t('Cable unplugged') : t('Unavailable');
     case 'unmanaged':
-      return 'Not managed by NetworkManager';
+      return t('Not managed by NetworkManager');
     case 'failed':
-      return 'Connection failed';
+      return t('Connection failed');
     default:
-      return 'Not connected';
+      return t('Not connected');
   }
 }
 

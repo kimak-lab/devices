@@ -44,6 +44,13 @@ export function SetCloseToTray(enabled: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SetLanguage chooses the language: "system", "en", or "id".
+ */
+export function SetLanguage(language: string): $CancellablePromise<void> {
+    return $Call.ByID(4062298261, language);
+}
+
+/**
  * SetLaunchAtLogin chooses whether the app opens when the user logs in. It then
  * starts in the tray, if closing the window would leave it there as well.
  */

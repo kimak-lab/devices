@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from '../lib/Icon.svelte';
   import Meter from '../lib/Meter.svelte';
-  import { kindIcon, kindLabel, stateLabel, timeText } from '../lib/battery';
+  import { kindIcon, kindText, stateText, timeText } from '../lib/battery';
   import { batteryLevel } from '../lib/bt';
   import { app } from '../lib/store.svelte';
   import { ago } from '../lib/time';
+  import { t, tr } from '../lib/i18n.svelte';
 
   const st = $derived(app.power);
   const laptop = $derived((st?.batteries ?? []).filter((b) => b.powerSupply));
@@ -12,9 +13,9 @@
 </script>
 
 {#if !st}
-  <div class="empty">Loading…</div>
+  <div class="empty">{t('Loading…')}</div>
 {:else if !st.available}
-  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{tr(st.error)}</div>
 {:else}
   {#each laptop as b (b.path)}
     {@const pct = Math.round(b.percentage)}
@@ -22,28 +23,28 @@
       <div class="hero-top">
         <div class="row-icon on"><Icon name="laptop" /></div>
         <div class="row-main">
-          <div class="row-title">{b.model === 'Primary' ? 'Laptop battery' : b.model}</div>
+          <div class="row-title">{b.model === 'Primary' ? t('Laptop battery') : tr(b.model)}</div>
           <div class="row-sub">
             <span class="status">
               {#if b.state === 'charging'}<Icon name="zap" size={13} />{/if}
-              {stateLabel[b.state] ?? b.state}
+              {stateText(b.state)}
             </span>
-            {#if st.onAc}<span class="badge"><Icon name="plug" size={12} />Adapter plugged in</span>{/if}
+            {#if st.onAc}<span class="badge"><Icon name="plug" size={12} />{t('Adapter plugged in')}</span>{/if}
           </div>
         </div>
         <div class="big {batteryLevel(pct)}">{pct}<span>%</span></div>
       </div>
       <Meter value={pct} height={10} />
       <div class="stats">
-        {#if timeText(b)}<div><span class="faint">Estimate</span>{timeText(b)}</div>{/if}
-        {#if b.energyRate}<div><span class="faint">Power</span>{b.energyRate.toFixed(1)} W</div>{/if}
-        {#if b.capacity}<div><span class="faint">Health</span>{Math.round(b.capacity)}% of design capacity</div>{/if}
-        {#if b.vendor}<div><span class="faint">Manufacturer</span>{b.vendor}</div>{/if}
+        {#if timeText(b)}<div><span class="faint">{t('Estimate')}</span>{timeText(b)}</div>{/if}
+        {#if b.energyRate}<div><span class="faint">{t('Power')}</span>{b.energyRate.toFixed(1)} W</div>{/if}
+        {#if b.capacity}<div><span class="faint">{t('Health')}</span>{t('{n}% of design capacity', { n: Math.round(b.capacity) })}</div>{/if}
+        {#if b.vendor}<div><span class="faint">{t('Manufacturer')}</span>{b.vendor}</div>{/if}
       </div>
     </div>
   {/each}
 
-  <div class="section-title">Peripherals</div>
+  <div class="section-title">{t('Peripherals')}</div>
   <div class="card list">
     {#each peripherals as b (b.path)}
       {@const pct = Math.round(b.percentage)}
@@ -52,9 +53,9 @@
         <div class="row-main">
           <div class="row-title">{b.model}</div>
           <div class="row-sub">
-            <span>{kindLabel[b.kind] ?? b.kind}</span>
-            {#if stateLabel[b.state]}<span>{stateLabel[b.state]}</span>{/if}
-            {#if b.updatedAt}<span class="faint">Updated {ago(b.updatedAt)}</span>{/if}
+            <span>{kindText(b.kind) || b.kind}</span>
+            {#if stateText(b.state)}<span>{stateText(b.state)}</span>{/if}
+            {#if b.updatedAt}<span class="faint">{t('Updated {time}', { time: ago(b.updatedAt) })}</span>{/if}
           </div>
         </div>
         <div class="side">
@@ -63,18 +64,13 @@
         </div>
       </div>
     {:else}
-      <div class="empty">No peripherals are reporting a battery level.</div>
+      <div class="empty">{t('No peripherals are reporting a battery level.')}</div>
     {/each}
   </div>
 
   <div class="notice glass" style="margin-top: 14px">
     <Icon name="info" />
-    <span>
-      Devices not listed here have not reported their battery to the system. For Bluetooth
-      headsets, battery reporting over the HFP profile is usually only available after the BlueZ
-      <span class="mono">Experimental</span> feature is enabled in
-      <span class="mono">/etc/bluetooth/main.conf</span>.
-    </span>
+    <span>{t('Devices not listed here have not reported their battery to the system. For Bluetooth headsets, battery reporting over the HFP profile is usually only available after the BlueZ Experimental feature is enabled in /etc/bluetooth/main.conf.')}</span>
   </div>
 {/if}
 

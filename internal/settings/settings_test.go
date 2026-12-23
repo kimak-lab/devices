@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"devices/internal/i18n"
 )
 
 // configDir points the service at an empty config folder.
@@ -105,7 +107,7 @@ func TestSavesPreferences(t *testing.T) {
 	if err := s.SetLowBattery(0); err == nil {
 		t.Error("SetLowBattery(0) succeeded, want an error")
 	}
-	want := preferences{AutoUpdate: true, LowBattery: 30}
+	want := preferences{AutoUpdate: true, LowBattery: 30, Language: systemLanguage}
 	if got := New().current(); got != want {
 		t.Errorf("preferences = %+v, want %+v", got, want)
 	}
@@ -118,5 +120,25 @@ func TestTrayHintIsShownOnce(t *testing.T) {
 	}
 	if New().TakeTrayHint() {
 		t.Error("the hint is shown again after a restart")
+	}
+}
+
+func TestLanguage(t *testing.T) {
+	configDir(t)
+	t.Setenv("LC_ALL", "id_ID.UTF-8")
+	s := New()
+	if got := s.Locale(); got != i18n.Indonesian {
+		t.Errorf("Locale = %q, want the language of the system", got)
+	}
+	calls := 0
+	s.OnLanguageChange(func() { calls++ })
+	if err := s.SetLanguage("en"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLanguage("xx"); err == nil {
+		t.Error("SetLanguage(xx) succeeded, want an error")
+	}
+	if got := New().Locale(); got != i18n.English || calls != 1 {
+		t.Errorf("Locale = %q after %d calls, want en after 1", got, calls)
 	}
 }

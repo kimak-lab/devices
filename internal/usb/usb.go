@@ -4,6 +4,7 @@ package usb
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -136,7 +137,7 @@ func readState(root string) State {
 	st := State{Devices: []Device{}}
 	entries, err := os.ReadDir(root)
 	if err != nil {
-		st.Error = "Cannot read " + root + ": " + err.Error()
+		st.Error = fmt.Sprintf("Cannot read the USB devices: %v", err)
 		return st
 	}
 

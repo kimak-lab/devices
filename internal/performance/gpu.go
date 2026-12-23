@@ -97,7 +97,7 @@ func findGPUs(sys string) []gpuDevice {
 		case "":
 			d.Note = "This card has no driver, so its usage is not available."
 		default:
-			d.Note = "Usage is not available for the " + d.Driver + " driver."
+			d.Note = "Usage is not available for this driver: " + d.Driver
 		}
 		out = append(out, d)
 	}

@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sync"
 
+	"devices/internal/i18n"
+
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -32,7 +34,14 @@ type State struct {
 	BatteryAlerts bool `json:"batteryAlerts"`
 	// LowBattery is the level, in percent, at which a battery counts as low.
 	LowBattery int `json:"lowBattery"`
+	// Language is the chosen language: "system", "en", or "id".
+	Language string `json:"language"`
+	// Locale is the language in use, which is never "system".
+	Locale i18n.Language `json:"locale"`
 }
+
+// systemLanguage follows the language of the desktop.
+const systemLanguage = "system"
 
 const (
 	defaultLowBattery = 15
@@ -46,10 +55,11 @@ const HiddenFlag = "--hidden"
 // preferences is the content of the settings file. LaunchAtLogin is not in it:
 // the autostart entry itself is the only record of that.
 type preferences struct {
-	AutoUpdate    bool `json:"autoUpdate"`
-	CloseToTray   bool `json:"closeToTray"`
-	BatteryAlerts bool `json:"batteryAlerts"`
-	LowBattery    int  `json:"lowBattery"`
+	AutoUpdate    bool   `json:"autoUpdate"`
+	CloseToTray   bool   `json:"closeToTray"`
+	BatteryAlerts bool   `json:"batteryAlerts"`
+	LowBattery    int    `json:"lowBattery"`
+	Language      string `json:"language"`
 	// TrayHintShown reports whether the user was told that the app keeps
 	// running after its window is closed.
 	TrayHintShown bool `json:"trayHintShown"`
@@ -59,8 +69,9 @@ type preferences struct {
 type Service struct {
 	path string // "" if the user has no config folder.
 
-	mu    sync.Mutex
-	prefs preferences
+	mu              sync.Mutex
+	prefs           preferences
+	languageChanged func() // May be nil.
 }
 
 // New returns a Service with the saved preferences, or the defaults if there
@@ -71,6 +82,7 @@ func New() *Service {
 		CloseToTray:   true,
 		BatteryAlerts: true,
 		LowBattery:    defaultLowBattery,
+		Language:      systemLanguage,
 	}}
 	dir, err := os.UserConfigDir()
 	if err != nil {
@@ -94,12 +106,19 @@ func New() *Service {
 	if !validLowBattery(prefs.LowBattery) {
 		prefs.LowBattery = defaultLowBattery
 	}
+	if !validLanguage(prefs.Language) {
+		prefs.Language = systemLanguage
+	}
 	s.prefs = prefs
 	return s
 }
 
 func validLowBattery(percent int) bool {
 	return percent >= minLowBattery && percent <= maxLowBattery
+}
+
+func validLanguage(language string) bool {
+	return language == systemLanguage || i18n.Supported(i18n.Language(language))
 }
 
 // GetState returns the current settings.
@@ -115,6 +134,8 @@ func (s *Service) GetState() State {
 		CloseToTray:   prefs.CloseToTray,
 		BatteryAlerts: prefs.BatteryAlerts,
 		LowBattery:    prefs.LowBattery,
+		Language:      prefs.Language,
+		Locale:        s.Locale(),
 	}
 }
 
@@ -156,6 +177,25 @@ func (s *Service) BatteryAlerts() (enabled bool, lowBattery int) {
 	return prefs.BatteryAlerts, prefs.LowBattery
 }
 
+// Locale returns the language to show text in.
+//
+//wails:ignore
+func (s *Service) Locale() i18n.Language {
+	if l := s.current().Language; l != systemLanguage {
+		return i18n.Language(l)
+	}
+	return i18n.System()
+}
+
+// OnLanguageChange sets a function to call after another language is chosen.
+//
+//wails:ignore
+func (s *Service) OnLanguageChange(f func()) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.languageChanged = f
+}
+
 // TakeTrayHint reports whether the user still has to be told that the app keeps
 // running in the tray. It returns true only once.
 //
@@ -192,6 +232,23 @@ func (s *Service) SetLowBattery(percent int) error {
 		return fmt.Errorf("the level must be between %d%% and %d%%", minLowBattery, maxLowBattery)
 	}
 	return s.change(func(p *preferences) { p.LowBattery = percent })
+}
+
+// SetLanguage chooses the language: "system", "en", or "id".
+func (s *Service) SetLanguage(language string) error {
+	if !validLanguage(language) {
+		return fmt.Errorf("unknown language %q", language)
+	}
+	if err := s.change(func(p *preferences) { p.Language = language }); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	changed := s.languageChanged
+	s.mu.Unlock()
+	if changed != nil {
+		changed()
+	}
+	return nil
 }
 
 // SetLaunchAtLogin chooses whether the app opens when the user logs in. It then

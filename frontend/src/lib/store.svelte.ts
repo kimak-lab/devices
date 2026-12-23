@@ -1,4 +1,5 @@
 import { Events } from '@wailsio/runtime';
+import { setLanguage, tr } from './i18n.svelte';
 import * as bluetooth from '../../bindings/devices/internal/bluetooth';
 import * as network from '../../bindings/devices/internal/network';
 import * as power from '../../bindings/devices/internal/power';
@@ -36,8 +37,8 @@ export function toast(text: string, kind: 'error' | 'info' = 'info') {
 }
 
 export function errorText(err: unknown): string {
-  if (err && typeof err === 'object' && 'message' in err) return String((err as Error).message);
-  return String(err);
+  if (err && typeof err === 'object' && 'message' in err) return tr(String((err as Error).message));
+  return tr(String(err));
 }
 
 // Runs a backend action and shows a toast if it fails.
@@ -73,6 +74,11 @@ export function start() {
   refreshAll();
 }
 
+export function showSettings(s: settings.State) {
+  app.settings = s;
+  setLanguage(s.locale);
+}
+
 export function refreshAll() {
   bluetooth.Service.GetState().then((s) => (app.bluetooth = s));
   network.Service.GetState().then((s) => (app.network = s));
@@ -80,6 +86,6 @@ export function refreshAll() {
   usb.Service.GetState().then((s) => (app.usb = s));
   audio.Service.GetState().then((s) => (app.audio = s));
   audio.Service.GetStreams().then((s) => (app.streams = s));
-  settings.Service.GetState().then((s) => (app.settings = s));
+  settings.Service.GetState().then(showSettings);
   update.Service.GetState().then((s) => (app.update = s));
 }

@@ -15,15 +15,16 @@
     watchPerformance,
     type Point,
   } from '../lib/performance.svelte';
+  import { t, tr } from '../lib/i18n.svelte';
 
   type Fact = [label: string, value: string];
   type Order = 'cpu' | 'memory';
 
   const PROCESS_INTERVAL = 2000;
-  const orders = [
-    { value: 'cpu', label: 'Most CPU' },
-    { value: 'memory', label: 'Most memory' },
-  ];
+  const orders = $derived([
+    { value: 'cpu', label: t('Most CPU') },
+    { value: 'memory', label: t('Most memory') },
+  ]);
 
   const perf = watchPerformance();
   const info = $derived(perf.info);
@@ -61,15 +62,13 @@
   function gpuFacts(g: performance.GPU): Fact[] {
     const u = gpuSample(now, g.id);
     return [
-      ['Temperature', celsius(u?.temperature)],
-      [g.driver === 'amdgpu' ? 'Video memory' : 'Memory', usedOf(u?.memoryUsed, u?.memoryTotal)],
-      ['Shared memory', usedOf(u?.sharedUsed, u?.sharedTotal)],
-      ['Driver', g.driver],
-      ['PCI address', g.id],
+      [t('Temperature'), celsius(u?.temperature)],
+      [g.driver === 'amdgpu' ? t('Video memory') : t('Memory'), usedOf(u?.memoryUsed, u?.memoryTotal)],
+      [t('Shared memory'), usedOf(u?.sharedUsed, u?.sharedTotal)],
+      [t('Driver'), g.driver],
+      [t('PCI address'), g.id],
     ];
   }
-
-  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 </script>
 
 {#snippet card(title: string, name: string, value: string, points: Point[], facts: Fact[], note = '')}
@@ -79,11 +78,11 @@
         <h2>{title}</h2>
         {#if name}<div class="muted name" title={name}>{name}</div>{/if}
       </div>
-      <div class="big">{value}{#if value !== 'Asleep'}<span>%</span>{/if}</div>
+      <div class="big">{value}{#if value !== t('Asleep')}<span>%</span>{/if}</div>
     </div>
-    <LineChart {points} label="{title} usage" />
+    <LineChart {points} label={t('{title} usage', { title })} />
     {@render details(facts)}
-    {#if note}<div class="faint note">{note}</div>{/if}
+    {#if note}<div class="faint note">{tr(note)}</div>{/if}
   </section>
 {/snippet}
 
@@ -96,33 +95,33 @@
 {/snippet}
 
 {#if !info || !now}
-  <div class="empty">Loading…</div>
+  <div class="empty">{t('Loading…')}</div>
 {:else}
   <div class="stack">
     {@render card('CPU', info.cpuModel, percent(now.cpu.usage), perf.points((s) => s.cpu.usage), [
-      ['Temperature', celsius(now.cpu.temperature)],
-      ['Speed', clock(now.cpu.mhz)],
-      ['Cores', `${plural(info.cores, 'core')}, ${plural(info.threads, 'thread')}`],
+      [t('Temperature'), celsius(now.cpu.temperature)],
+      [t('Speed'), clock(now.cpu.mhz)],
+      [t('Cores'), t('{cores} cores, {threads} threads', { cores: info.cores, threads: info.threads })],
     ])}
 
-    {@render card('Memory', '', percent(memoryUsage(now)), perf.points(memoryUsage), [
-      ['Used', usedOf(now.memory.used, now.memory.total)],
-      ['Available', bytes(now.memory.total - now.memory.used)],
-      ['Swap', now.memory.swapTotal ? usedOf(now.memory.swapUsed, now.memory.swapTotal) : 'None'],
+    {@render card(t('Memory'), '', percent(memoryUsage(now)), perf.points(memoryUsage), [
+      [t('Used'), usedOf(now.memory.used, now.memory.total)],
+      [t('Available'), bytes(now.memory.total - now.memory.used)],
+      [t('Swap'), now.memory.swapTotal ? usedOf(now.memory.swapUsed, now.memory.swapTotal) : t('None')],
     ])}
 
     {#each gpus as g (g.id)}
       {@const name = `${g.vendor} ${g.name}`.trim()}
       {#if g.measurable}
         {@const u = gpuSample(now, g.id)}
-        {@render card('GPU', name, u?.asleep ? 'Asleep' : percent(u?.usage), perf.points(gpuUsage(g.id)), gpuFacts(g), g.note)}
+        {@render card('GPU', name, u?.asleep ? t('Asleep') : percent(u?.usage), perf.points(gpuUsage(g.id)), gpuFacts(g), g.note)}
       {:else}
         <section class="card panel">
           <div class="names">
             <h2>GPU</h2>
             <div class="muted name" title={name}>{name}</div>
           </div>
-          <div class="notice"><Icon name="info" />{g.note}</div>
+          <div class="notice"><Icon name="info" />{tr(g.note)}</div>
           {@render details(gpuFacts(g))}
         </section>
       {/if}
@@ -130,9 +129,9 @@
   </div>
 
   <div class="section-title processes-title">
-    Top processes
+    {t('Top processes')}
     <div class="order">
-      <Select small label="Sort processes by" value={order} options={orders} onchange={(v) => (order = v as Order)} />
+      <Select small label={t('Sort processes by')} value={order} options={orders} onchange={(v) => (order = v as Order)} />
     </div>
   </div>
   <div class="card processes">
@@ -140,10 +139,10 @@
       <table>
         <thead>
           <tr>
-            <th scope="col">Name</th>
+            <th scope="col">{t('Name')}</th>
             <th scope="col" class="number pid">PID</th>
             <th scope="col" class="number" aria-sort={order === 'cpu' ? 'descending' : undefined}>CPU</th>
-            <th scope="col" class="number" aria-sort={order === 'memory' ? 'descending' : undefined}>Memory</th>
+            <th scope="col" class="number" aria-sort={order === 'memory' ? 'descending' : undefined}>{t('Memory')}</th>
           </tr>
         </thead>
         <tbody>
@@ -158,7 +157,7 @@
         </tbody>
       </table>
     {:else}
-      <div class="empty">{failed ? 'Cannot read the running processes.' : processes ? 'No processes found.' : 'Loading…'}</div>
+      <div class="empty">{failed ? t('Cannot read the running processes.') : processes ? t('No processes found.') : t('Loading…')}</div>
     {/if}
   </div>
 {/if}

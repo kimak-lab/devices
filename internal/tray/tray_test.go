@@ -6,6 +6,7 @@ import (
 
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
+	"devices/internal/i18n"
 	"devices/internal/update"
 )
 
@@ -23,7 +24,7 @@ func TestItems(t *testing.T) {
 		{Name: "hdmi", Description: "HDMI"},
 		{Name: "speaker", Description: "Speakers", IsDefault: true},
 	}}
-	got := items(bs, as, update.State{Version: "1.1.0", Ready: true})
+	got := items(i18n.English, bs, as, update.State{Version: "1.1.0", Ready: true})
 	want := []item{
 		{kind: show, label: "Open Device Manager"},
 		{kind: separator},
@@ -52,7 +53,7 @@ func TestItemsWithoutDevices(t *testing.T) {
 	}
 	for _, bs := range []bluetooth.State{{}, off} {
 		// An update that is not downloaded cannot be installed by a restart.
-		if got := items(bs, audio.State{}, update.State{Version: "1.1.0"}); !reflect.DeepEqual(got, want) {
+		if got := items(i18n.English, bs, audio.State{}, update.State{Version: "1.1.0"}); !reflect.DeepEqual(got, want) {
 			t.Errorf("items = %+v, want %+v", got, want)
 		}
 	}

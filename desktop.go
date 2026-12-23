@@ -92,7 +92,7 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 			d.show()
 		}
 	})
-	d.alerts = alerts.New(d.notify, d.prefs.BatteryAlerts)
+	d.alerts = alerts.New(d.notify, d.prefs.BatteryAlerts, d.prefs.Locale)
 	d.tray = tray.New(d.bus, tray.Actions{
 		Show:    d.show,
 		Quit:    app.Quit,
@@ -104,10 +104,13 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 			return s.bluetooth.Disconnect(path)
 		},
 		SetOutput: s.audio.SetDefaultSink,
+		Language:  d.prefs.Locale,
 		Failed: func(err error) {
-			d.notify(alerts.Message{ID: "error", Title: "Device Manager", Body: err.Error()})
+			d.notify(alerts.Message{ID: "error", Title: "Device Manager", Body: d.prefs.Locale().Message(err.Error())})
 		},
 	})
+
+	d.prefs.OnLanguageChange(d.tray.Refresh)
 
 	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
 		if !d.prefs.CloseToTray() || !d.tray.Available() {
@@ -116,10 +119,11 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 		e.Cancel()
 		window.Hide()
 		if d.prefs.TakeTrayHint() {
+			lang := d.prefs.Locale()
 			d.notify(alerts.Message{
 				ID:    "tray",
-				Title: "Device Manager is still running",
-				Body:  "Open it from the system tray. You can change this in Settings.",
+				Title: lang.T("Device Manager is still running"),
+				Body:  lang.T("Open it from the system tray. You can change this in Settings."),
 			})
 		}
 	})

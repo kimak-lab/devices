@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { run } from './store.svelte';
+  import { t } from './i18n.svelte';
 
   let {
     volume,
@@ -66,13 +67,13 @@
   <button
     class="btn ghost icon-only mute"
     class:muted-btn={mute}
-    title={mute ? 'Unmute' : 'Mute'}
+    title={mute ? t('Unmute') : t('Mute')}
     aria-pressed={mute}
     onclick={toggleMute}
   >
     <Icon name={muteIcon} size={17} />
   </button>
-  <button class="btn ghost icon-only step" title="Decrease by {STEP}%" aria-label="Decrease volume"
+  <button class="btn ghost icon-only step" title={t('Decrease by {n}%', { n: STEP })} aria-label={t('Decrease volume')}
     disabled={volume <= 0} onclick={() => nudge(-1)}><Icon name="minus" size={15} /></button>
   <input
     type="range"
@@ -82,12 +83,12 @@
     value={vol}
     class:dim={mute}
     style:--ratio={Math.min(vol, MAX) / MAX}
-    aria-label="Volume {label}"
+    aria-label={t('Volume of {name}', { name: label })}
     aria-valuetext="{vol}%"
     oninput={(e) => onInput(+e.currentTarget.value)}
     onchange={(e) => onChange(+e.currentTarget.value)}
   />
-  <button class="btn ghost icon-only step" title="Increase by {STEP}%" aria-label="Increase volume"
+  <button class="btn ghost icon-only step" title={t('Increase by {n}%', { n: STEP })} aria-label={t('Increase volume')}
     disabled={volume >= MAX} onclick={() => nudge(1)}><Icon name="plus" size={15} /></button>
   <span class="vol" class:over={vol > 100}>{vol}%</span>
 </div>

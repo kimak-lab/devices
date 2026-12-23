@@ -14,6 +14,7 @@
   import Usb from './views/Usb.svelte';
   import Audio from './views/Audio.svelte';
   import Settings from './views/Settings.svelte';
+  import { t } from './lib/i18n.svelte';
 
   const tabs = ['home', 'performance', 'bluetooth', 'network', 'battery', 'usb', 'audio', 'settings'] as const;
   type Tab = (typeof tabs)[number];
@@ -37,8 +38,8 @@
   }
 
   const nav = $derived<{ id: Tab; label: string; icon: IconName; count: string }[]>([
-    { id: 'home', label: 'Home', icon: 'home', count: '' },
-    { id: 'performance', label: 'Performance', icon: 'chip', count: '' },
+    { id: 'home', label: t('Home'), icon: 'home', count: '' },
+    { id: 'performance', label: t('Performance'), icon: 'chip', count: '' },
     {
       id: 'bluetooth',
       label: 'Bluetooth',
@@ -47,13 +48,13 @@
     },
     {
       id: 'network',
-      label: 'Network',
+      label: t('Network'),
       icon: 'wifi',
       count: app.network ? `${(app.network.devices ?? []).filter((d) => d.state === 'connected').length}` : '',
     },
     {
       id: 'battery',
-      label: 'Battery',
+      label: t('Battery'),
       icon: 'battery',
       count: app.power ? `${(app.power.batteries ?? []).length}` : '',
     },
@@ -69,19 +70,19 @@
       icon: 'volume',
       count: app.audio ? `${(app.audio.sinks ?? []).length + (app.audio.sources ?? []).length}` : '',
     },
-    { id: 'settings', label: 'Settings', icon: 'settings', count: '' },
+    { id: 'settings', label: t('Settings'), icon: 'settings', count: '' },
   ]);
 
-  const titles: Record<Tab, { title: string; sub: string }> = {
-    home: { title: 'Home', sub: 'Your devices at a glance' },
-    performance: { title: 'Performance', sub: 'CPU, memory, and graphics usage' },
-    bluetooth: { title: 'Bluetooth', sub: 'Connect, pair, and manage wireless devices' },
-    network: { title: 'Network', sub: 'Wi-Fi and Ethernet connections' },
-    battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
-    usb: { title: 'USB', sub: 'Devices plugged into USB ports, updated automatically' },
-    audio: { title: 'Audio', sub: 'Outputs, inputs, apps, and sound device profiles' },
-    settings: { title: 'Settings', sub: 'Startup, notifications, theme, and updates' },
-  };
+  const titles = $derived<Record<Tab, { title: string; sub: string }>>({
+    home: { title: t('Home'), sub: t('Your devices at a glance') },
+    performance: { title: t('Performance'), sub: t('CPU, memory, and graphics usage') },
+    bluetooth: { title: 'Bluetooth', sub: t('Connect, pair, and manage wireless devices') },
+    network: { title: t('Network'), sub: t('Wi-Fi and Ethernet connections') },
+    battery: { title: t('Battery'), sub: t('Battery levels of the laptop and peripherals') },
+    usb: { title: 'USB', sub: t('Devices plugged into USB ports, updated automatically') },
+    audio: { title: 'Audio', sub: t('Outputs, inputs, apps, and sound device profiles') },
+    settings: { title: t('Settings'), sub: t('Startup, notifications, language, theme, and updates') },
+  });
 
   onMount(start);
 </script>
@@ -96,7 +97,7 @@
       <img src="/devices.png" alt="" width="34" height="34" />
       <div>
         <div class="brand-name">Device Manager</div>
-        <div class="brand-sub">Peripherals</div>
+        <div class="brand-sub">{t('Peripherals')}</div>
       </div>
     </div>
 
@@ -115,9 +116,9 @@
         <UpdateNotice update={app.update} />
       {/if}
       {#if app.version === 'dev'}
-        <span class="version">Development build</span>
+        <span class="version">{t('Development build')}</span>
       {:else if app.version}
-        <button class="link version" title="View release notes" onclick={() => run(() => Browser.OpenURL(releaseURL(app.version)))}>
+        <button class="link version" title={t('View release notes')} onclick={() => run(() => Browser.OpenURL(releaseURL(app.version)))}>
           v{app.version}
         </button>
       {/if}

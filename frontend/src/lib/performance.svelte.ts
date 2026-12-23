@@ -1,4 +1,5 @@
 import * as performance from '../../bindings/devices/internal/performance';
+import { t } from './i18n.svelte';
 import { page } from './visible.svelte';
 
 const INTERVAL = 1000;
@@ -79,6 +80,6 @@ export function bytes(b: number): string {
 // "1.8 of 2.1 GB", or an empty string if either value is missing.
 export function usedOf(used: number | null | undefined, total: number | null | undefined): string {
   if (!known(used) || !known(total)) return '';
-  const [u, t] = [bytes(used), bytes(total)];
-  return u.slice(-2) === t.slice(-2) ? `${u.slice(0, -3)} of ${t}` : `${u} of ${t}`;
+  const [u, all] = [bytes(used), bytes(total)];
+  return t('{used} of {total}', { used: u.slice(-2) === all.slice(-2) ? u.slice(0, -3) : u, total: all });
 }
