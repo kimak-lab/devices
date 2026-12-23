@@ -7,8 +7,8 @@
   import { ago } from '../lib/time';
 
   const st = $derived(app.power);
-  const laptop = $derived(st?.batteries.filter((b) => b.powerSupply) ?? []);
-  const peripherals = $derived(st?.batteries.filter((b) => !b.powerSupply) ?? []);
+  const laptop = $derived((st?.batteries ?? []).filter((b) => b.powerSupply));
+  const peripherals = $derived((st?.batteries ?? []).filter((b) => !b.powerSupply));
 </script>
 
 {#if !st}

@@ -40,7 +40,7 @@
       return;
     }
     power.Service.GetHistory(path, HISTORY_HOURS)
-      .then((h) => (history = h))
+      .then((h) => (history = h ?? []))
       .catch(() => (history = []));
   });
 
@@ -335,7 +335,7 @@
       {#if info.class}
         <div>
           <dt>Class</dt>
-          <dd><span class="mono">{hex(info.class, 6)}</span>{#if info.serviceClasses.length}<span class="faint">{info.serviceClasses.join(', ')}</span>{/if}</dd>
+          <dd><span class="mono">{hex(info.class, 6)}</span>{#if info.serviceClasses?.length}<span class="faint">{info.serviceClasses.join(', ')}</span>{/if}</dd>
         </div>
       {/if}
       <div>
@@ -386,8 +386,8 @@
   {/if}
 
   <section class="card">
-    <h3 class="pad-h">Profiles & services <span class="faint count">{info.profiles.length}</span></h3>
-    {#if info.profiles.length}
+    <h3 class="pad-h">Profiles & services <span class="faint count">{(info.profiles ?? []).length}</span></h3>
+    {#if info.profiles?.length}
       <ul class="profiles">
         {#each info.profiles as p (p.uuid)}
           <li title={p.uuid}>
@@ -399,7 +399,7 @@
     {:else}
       <div class="empty">The device has not advertised its services yet.</div>
     {/if}
-    {#if info.interfaces.length}
+    {#if info.interfaces?.length}
       <div class="ifaces faint">BlueZ: {info.interfaces.join(', ')}</div>
     {/if}
   </section>

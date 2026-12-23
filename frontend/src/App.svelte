@@ -43,7 +43,7 @@
       id: 'bluetooth',
       label: 'Bluetooth',
       icon: 'bluetooth',
-      count: app.bluetooth ? `${app.bluetooth.devices.filter((d) => d.connected).length}` : '',
+      count: app.bluetooth ? `${(app.bluetooth.devices ?? []).filter((d) => d.connected).length}` : '',
     },
     {
       id: 'network',
@@ -55,19 +55,19 @@
       id: 'battery',
       label: 'Battery',
       icon: 'battery',
-      count: app.power ? `${app.power.batteries.length}` : '',
+      count: app.power ? `${(app.power.batteries ?? []).length}` : '',
     },
     {
       id: 'usb',
       label: 'USB',
       icon: 'usb',
-      count: app.usb ? `${app.usb.devices.filter((d) => !d.isHub).length}` : '',
+      count: app.usb ? `${(app.usb.devices ?? []).filter((d) => !d.isHub).length}` : '',
     },
     {
       id: 'audio',
       label: 'Audio',
       icon: 'volume',
-      count: app.audio ? `${app.audio.sinks.length + app.audio.sources.length}` : '',
+      count: app.audio ? `${(app.audio.sinks ?? []).length + (app.audio.sources ?? []).length}` : '',
     },
     { id: 'settings', label: 'Settings', icon: 'settings', count: '' },
   ]);

@@ -15,7 +15,7 @@ export type BatteryInfo = {
 export function upowerBattery(d: bluetooth.Device): power.Battery | null {
   const mac = d.address.toLowerCase();
   return (
-    app.power?.batteries.find(
+    (app.power?.batteries ?? []).find(
       (x) => x.serial.toLowerCase() === mac || x.nativePath.toLowerCase().includes(mac),
     ) ?? null
   );

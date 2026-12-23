@@ -211,7 +211,7 @@ go test -race . ./internal/...
 (cd frontend && npm run check)
 ```
 
-`npm run check` currently reports known errors about values that may be `null`, so CI does not block on it. Please don't add new ones; fixes are a good first contribution. The project has no automated tests yet, so those are welcome too.
+CI runs the same checks on every pull request.
 
 ## Acknowledgements
 

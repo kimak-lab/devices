@@ -15,7 +15,7 @@
   let selected = $state<string | null>(null);
 
   const bs = $derived(app.bluetooth);
-  const adapter = $derived(bs?.adapters[0] ?? null);
+  const adapter = $derived(bs?.adapters?.[0] ?? null);
   const devices = $derived(bs?.devices ?? []);
   const connected = $derived(devices.filter((d) => d.connected));
   const saved = $derived(devices.filter((d) => d.paired && !d.connected));

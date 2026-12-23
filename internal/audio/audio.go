@@ -242,21 +242,27 @@ func (s *Service) GetState() State {
 		st.Error = "Cannot connect to the audio server (PipeWire/PulseAudio)."
 		return st
 	}
-	st.Available = true
-	st.Server = info.ServerName
 
 	var sinks, sources []jsonNode
 	var cards []jsonCard
+	var problem string
 	if err := pactlJSON(&sinks, "list", "sinks"); err != nil {
-		st.Error = fmt.Sprintf("Failed to read audio outputs: %v", err)
+		problem = fmt.Sprintf("Failed to read audio outputs: %v", err)
 	}
 	if err := pactlJSON(&sources, "list", "sources"); err != nil {
-		st.Error = fmt.Sprintf("Failed to read audio inputs: %v", err)
+		problem = fmt.Sprintf("Failed to read audio inputs: %v", err)
 	}
 	if err := pactlJSON(&cards, "list", "cards"); err != nil {
-		st.Error = fmt.Sprintf("Failed to read audio cards: %v", err)
+		problem = fmt.Sprintf("Failed to read audio cards: %v", err)
 	}
+	st = buildState(info, sinks, sources, cards)
+	st.Error = problem
+	return st
+}
 
+// buildState converts the replies of pactl.
+func buildState(info jsonInfo, sinks, sources []jsonNode, cards []jsonCard) State {
+	st := State{Available: true, Server: info.ServerName, Sinks: []Node{}, Sources: []Node{}, Cards: []Card{}}
 	for _, n := range sinks {
 		st.Sinks = append(st.Sinks, toNode(n, info.DefaultSink))
 	}

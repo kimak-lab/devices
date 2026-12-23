@@ -1,0 +1,6 @@
+[
+  {"index": 58, "state": "SUSPENDED", "name": "alsa_output.pci.analog-stereo.monitor", "description": "Monitor of Built-in Audio", "mute": false,
+   "volume": {}, "active_port": null, "ports": [], "properties": {"device.class": "monitor"}},
+  {"index": 59, "state": "IDLE", "name": "alsa_input.pci.analog-stereo", "description": "Built-in Microphone", "mute": false,
+   "volume": {"mono": {"value": 65536, "value_percent": "100%", "db": "0.00 dB"}}, "active_port": null, "ports": [], "properties": {"device.class": "sound", "device.bus": "pci"}}
+]

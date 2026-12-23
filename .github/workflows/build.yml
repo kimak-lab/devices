@@ -1,10 +1,13 @@
 name: Build
 
 on:
+  pull_request:
   push:
+    branches: [main]
     tags: ["v*"]
-  # Untuk uji coba build, dan untuk mengisi cache: tag hanya bisa memakai cache
-  # dari main, jadi jalankan manual di main setelah go.sum atau Wails berubah.
+  # Untuk uji coba build, dan untuk mengisi cache build: tag hanya bisa memakai
+  # cache dari main, jadi jalankan manual di main setelah go.sum atau Wails
+  # berubah.
   workflow_dispatch:
 
 permissions:
@@ -66,15 +69,14 @@ jobs:
         run: go vet . ./internal/...
       - name: go test
         run: go test -race . ./internal/...
-      # Belum memblokir: masih ada error tipe lama (nilai yang bisa null).
-      # Hapus continue-on-error setelah semuanya diperbaiki.
       - name: svelte-check
-        continue-on-error: true
         working-directory: frontend
         run: npm run check
 
   build:
     name: ${{ matrix.name }}
+    # PR dan push ke main cukup menjalankan check.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:

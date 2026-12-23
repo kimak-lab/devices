@@ -22,7 +22,7 @@
   }
 
   function drivers(d: usb.Device): string {
-    return [...new Set(d.interfaces.map((i) => i.driver).filter(Boolean))].join(', ');
+    return [...new Set((d.interfaces ?? []).map((i) => i.driver).filter(Boolean))].join(', ');
   }
 </script>
 
@@ -75,7 +75,7 @@
               <div><dt>Port</dt><dd>{d.removable === 'removable' ? 'External (removable)' : 'Internal'}</dd></div>
             {/if}
             {#if drivers(d)}<div><dt>Driver</dt><dd class="mono">{drivers(d)}</dd></div>{/if}
-            {#if d.interfaces.length}
+            {#if d.interfaces?.length}
               <div>
                 <dt>Interface</dt>
                 <dd>

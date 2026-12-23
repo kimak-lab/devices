@@ -12,7 +12,7 @@
   const st = $derived(app.audio);
   // Only cards that offer a choice of profiles, not counting "off".
   const cards = $derived(
-    (st?.cards ?? []).filter((c) => c.profiles.filter((p) => p.available && p.name !== 'off').length > 1),
+    (st?.cards ?? []).filter((c) => (c.profiles ?? []).filter((p) => p.available && p.name !== 'off').length > 1),
   );
 
   function makeDefault(kind: Kind, n: audio.Node) {
@@ -75,7 +75,7 @@
         {#if n.isDefault}<span class="badge accent">Default</span>{/if}
         {#if n.bus}<span>{busLabel(n.bus)}</span>{/if}
         {#if n.state === 'running'}<span class="badge ok">Active</span>{/if}
-        {#if n.ports.length > 1}
+        {#if (n.ports ?? []).length > 1}
           <Select
             small
             label="Port"

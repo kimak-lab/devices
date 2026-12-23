@@ -127,10 +127,16 @@ func (s *Service) poll() {
 
 // GetState returns all connected USB devices, including hubs.
 func (s *Service) GetState() State {
-	st := State{Live: s.live, Devices: []Device{}}
-	entries, err := os.ReadDir(sysfsRoot)
+	st := readState(sysfsRoot)
+	st.Live = s.live
+	return st
+}
+
+func readState(root string) State {
+	st := State{Devices: []Device{}}
+	entries, err := os.ReadDir(root)
 	if err != nil {
-		st.Error = "Cannot read " + sysfsRoot + ": " + err.Error()
+		st.Error = "Cannot read " + root + ": " + err.Error()
 		return st
 	}
 
@@ -139,7 +145,7 @@ func (s *Service) GetState() State {
 	for _, e := range entries {
 		name := e.Name()
 		if dev, num, ok := strings.Cut(name, ":"); ok {
-			dir := filepath.Join(sysfsRoot, name)
+			dir := filepath.Join(root, name)
 			ifaces[dev] = append(ifaces[dev], Interface{
 				Number: num,
 				Class:  className(read(dir, "bInterfaceClass")),
@@ -151,7 +157,7 @@ func (s *Service) GetState() State {
 	}
 
 	for _, id := range devIDs {
-		dir := filepath.Join(sysfsRoot, id)
+		dir := filepath.Join(root, id)
 		d := Device{
 			ID:           id,
 			Bus:          atoi(read(dir, "busnum")),
