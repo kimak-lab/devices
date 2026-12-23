@@ -2,30 +2,21 @@
   import { Browser } from '@wailsio/runtime';
   import * as updates from '../../bindings/devices/internal/update';
   import { run } from './store.svelte';
+  import { restart, restartToUpdate } from './update.svelte';
 
   let { update }: { update: updates.State } = $props();
-  let restarting = $state(false);
-
-  async function restart() {
-    restarting = true;
-    // On success the app quits, so this only continues after an error.
-    await run(async () => {
-      try {
-        await updates.Service.Restart();
-      } catch (err) {
-        restarting = false;
-        throw err;
-      }
-    });
-  }
 </script>
 
 <div class="update" role="status">
   <div class="title">Version {update.version} {update.ready ? 'is ready' : 'is available'}</div>
   {#if update.ready}
     <p>It will be installed when you quit.</p>
-    <button class="btn primary" disabled={restarting} onclick={restart}>
-      {restarting ? 'Restarting…' : 'Restart now'}
+    <button class="btn primary" disabled={restart.busy} onclick={restartToUpdate}>
+      {restart.busy ? 'Restarting…' : 'Restart now'}
+    </button>
+  {:else if update.selfManaged}
+    <button class="btn primary" disabled={!!update.busy} onclick={() => run(() => updates.Service.Download())}>
+      {update.busy === 'downloading' ? 'Downloading…' : 'Download'}
     </button>
   {:else}
     <p>Install it the same way you installed this version.</p>
@@ -35,7 +26,6 @@
 
 <style>
   .update {
-    margin-top: auto;
     padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);

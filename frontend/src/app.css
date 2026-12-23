@@ -37,41 +37,41 @@
   color-scheme: light;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* Keep in sync with BackgroundColour in main.go. */
-    --bg: #10131c;
-    --shape-1: #1f3a8a;
-    --shape-2: #0c4a50;
-    --shape-3: #1b2f63;
-    --surface: rgb(28 33 48 / 0.58);
-    --surface-2: rgb(255 255 255 / 0.08);
-    --control: rgb(255 255 255 / 0.08);
-    --control-hover: rgb(255 255 255 / 0.15);
-    --track: rgb(255 255 255 / 0.28);
-    --popover: rgb(35 41 56 / 0.94);
-    --border: rgb(255 255 255 / 0.1);
-    --glass-border: rgb(255 255 255 / 0.12);
-    --glass-edge: rgb(255 255 255 / 0.16);
-    --text: #eef0f6;
-    --text-2: #b9c0d0;
-    --text-3: #a9b0c2;
-    --accent: #8fb0ff;
-    --accent-soft: rgb(107 147 255 / 0.2);
-    --accent-text: #0d1220;
-    --ok: #5fd698;
-    --ok-soft: rgb(76 198 133 / 0.16);
-    --warn: #f0b655;
-    --warn-soft: rgb(231 168 62 / 0.16);
-    --danger: #ff9591;
-    --danger-soft: rgb(240 107 102 / 0.18);
-    --ok-fill: var(--ok);
-    --warn-fill: var(--warn);
-    --danger-fill: var(--danger);
-    --shadow: 0 8px 28px rgb(0 0 0 / 0.28);
-    --shadow-pop: 0 12px 36px rgb(0 0 0 / 0.5);
-    color-scheme: dark;
-  }
+/* Set by lib/theme.svelte.ts. :where() adds no specificity, so that the :root
+   rules at the end of this file still win. */
+:root:where([data-theme='dark']) {
+  /* Keep in sync with BackgroundColour in main.go. */
+  --bg: #10131c;
+  --shape-1: #1f3a8a;
+  --shape-2: #0c4a50;
+  --shape-3: #1b2f63;
+  --surface: rgb(28 33 48 / 0.58);
+  --surface-2: rgb(255 255 255 / 0.08);
+  --control: rgb(255 255 255 / 0.08);
+  --control-hover: rgb(255 255 255 / 0.15);
+  --track: rgb(255 255 255 / 0.28);
+  --popover: rgb(35 41 56 / 0.94);
+  --border: rgb(255 255 255 / 0.1);
+  --glass-border: rgb(255 255 255 / 0.12);
+  --glass-edge: rgb(255 255 255 / 0.16);
+  --text: #eef0f6;
+  --text-2: #b9c0d0;
+  --text-3: #a9b0c2;
+  --accent: #8fb0ff;
+  --accent-soft: rgb(107 147 255 / 0.2);
+  --accent-text: #0d1220;
+  --ok: #5fd698;
+  --ok-soft: rgb(76 198 133 / 0.16);
+  --warn: #f0b655;
+  --warn-soft: rgb(231 168 62 / 0.16);
+  --danger: #ff9591;
+  --danger-soft: rgb(240 107 102 / 0.18);
+  --ok-fill: var(--ok);
+  --warn-fill: var(--warn);
+  --danger-fill: var(--danger);
+  --shadow: 0 8px 28px rgb(0 0 0 / 0.28);
+  --shadow-pop: 0 12px 36px rgb(0 0 0 / 0.5);
+  color-scheme: dark;
 }
 
 * {
@@ -101,7 +101,6 @@ body {
 }
 
 button,
-select,
 input {
   font: inherit;
   color: inherit;
@@ -132,7 +131,11 @@ input {
   background: var(--control);
   font-weight: 500;
   white-space: nowrap;
-  transition: background 0.12s, border-color 0.12s;
+  box-shadow: inset 0 1px 0 var(--glass-edge);
+  transition: background 0.12s, border-color 0.12s, transform 0.08s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .btn:hover:not(:disabled) {
   background: var(--control-hover);
@@ -144,6 +147,7 @@ input {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 10px var(--accent-soft);
 }
 .btn.primary:hover:not(:disabled) {
   filter: brightness(1.07);
@@ -159,6 +163,7 @@ input {
 .btn.ghost {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
 }
 .btn.ghost:hover:not(:disabled) {
   background: var(--surface-2);
@@ -228,7 +233,6 @@ input {
   color: var(--text-2);
 }
 .row-icon.on {
-  background: var(--accent-soft);
   color: var(--accent);
 }
 
@@ -302,51 +306,55 @@ input {
   color: var(--accent);
 }
 
-/* Switch */
+/* Switch. The knob stretches while pressed. */
 .switch {
   position: relative;
-  width: 40px;
-  height: 22px;
+  width: 44px;
+  height: 24px;
   flex: none;
   border-radius: 999px;
   border: none;
   padding: 0;
   background: var(--track);
-  transition: background 0.15s;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.18);
+  transition: background 0.18s, filter 0.12s;
 }
 .switch::after {
   content: '';
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
   background: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  transition: transform 0.15s;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  transition: transform 0.2s cubic-bezier(0.3, 1.3, 0.5, 1), width 0.15s, background 0.18s;
+}
+.switch:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.switch:active:not(:disabled)::after {
+  width: 22px;
 }
 .switch[aria-checked='true'] {
   background: var(--accent);
 }
+/* White on the light theme, dark on the dark theme's pale accent. */
 .switch[aria-checked='true']::after {
-  transform: translateX(18px);
+  background: var(--accent-text);
+  transform: translateX(20px);
+}
+.switch[aria-checked='true']:active:not(:disabled)::after {
+  transform: translateX(16px);
 }
 .switch:disabled {
   opacity: 0.5;
 }
 
 /* Forms */
-select {
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--control);
-  max-width: 260px;
-}
-
-input[type='text'] {
+input[type='text'],
+input[type='password'] {
   height: 36px;
   padding: 0 10px;
   border-radius: var(--radius-sm);
@@ -354,16 +362,72 @@ input[type='text'] {
   background: var(--control);
   width: 100%;
   user-select: text;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.08);
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s;
+}
+input[type='text']:hover {
+  border-color: var(--track);
+}
+input[type='text']:focus {
+  outline: none;
+  background: var(--control-hover);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+input::placeholder {
+  color: var(--text-3);
+  opacity: 0.7;
 }
 
+/* Slider. WebKit has no pseudo-element for the filled part, so the owner sets
+   --ratio, (value - min) / (max - min), and the track paints up to it. */
 input[type='range'] {
-  accent-color: var(--accent);
+  --thumb: 18px;
+  --ratio: 0;
+  --fill: var(--accent);
+  /* The thumb's centre, where the filled part ends. */
+  --pos: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--ratio));
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
+  height: 24px;
+  margin: 0;
+  background: transparent;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--fill) var(--pos), var(--track) var(--pos));
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  margin-top: calc((6px - var(--thumb)) / 2);
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  transition: box-shadow 0.12s, transform 0.12s;
+}
+input[type='range']:hover::-webkit-slider-thumb {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3), 0 0 0 5px var(--accent-soft);
+}
+input[type='range']:active::-webkit-slider-thumb {
+  transform: scale(1.12);
 }
 
 button:focus-visible,
-select:focus-visible,
 input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The slider's focus ring goes around its thumb, not the whole track. */
+input[type='range']:focus-visible {
+  outline: none;
+}
+input[type='range']:focus-visible::-webkit-slider-thumb {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }

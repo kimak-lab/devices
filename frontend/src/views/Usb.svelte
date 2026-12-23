@@ -1,7 +1,8 @@
 <script lang="ts">
   import * as usb from '../../bindings/devices/internal/usb';
-  import Icon, { type IconName } from '../lib/Icon.svelte';
+  import Icon from '../lib/Icon.svelte';
   import { app } from '../lib/store.svelte';
+  import { usbIcon } from '../lib/usb';
 
   let showHubs = $state(false);
   let expanded = $state<Record<string, boolean>>({});
@@ -9,26 +10,6 @@
   const st = $derived(app.usb);
   const devices = $derived((st?.devices ?? []).filter((d) => showHubs || !d.isHub));
   const hubCount = $derived((st?.devices ?? []).filter((d) => d.isHub).length);
-
-  const classIcon: Record<string, IconName> = {
-    HID: 'keyboard',
-    Audio: 'speaker',
-    Video: 'video',
-    Storage: 'drive',
-    Hub: 'hub',
-    Wireless: 'wifi',
-    Printer: 'printer',
-    Communications: 'phone',
-    Imaging: 'video',
-  };
-
-  function iconFor(d: usb.Device): IconName {
-    // HID covers keyboards, mice, and gamepads, so guess from the product name.
-    if (d.class === 'HID' && /mouse/i.test(d.product)) return 'mouse';
-    if (d.class === 'HID' && /(game|pad|controller|joystick)/i.test(d.product)) return 'gamepad';
-    if (d.class === 'Wireless' && d.interfaces.some((i) => i.driver === 'btusb')) return 'bluetooth';
-    return classIcon[d.class] ?? 'usb';
-  }
 
   function speed(mbps: number): string {
     if (mbps >= 20000) return `USB 3.2 (${mbps / 1000} Gbps)`;
@@ -72,7 +53,7 @@
     {#each devices as d (d.id)}
       <div class="item" class:nested={!d.isRootHub && showHubs}>
         <button class="row" onclick={() => (expanded[d.id] = !expanded[d.id])} aria-expanded={!!expanded[d.id]}>
-          <div class="row-icon" class:on={!d.isHub}><Icon name={iconFor(d)} /></div>
+          <div class="row-icon" class:on={!d.isHub}><Icon name={usbIcon(d)} /></div>
           <div class="row-main">
             <div class="row-title">{d.product}</div>
             <div class="row-sub">

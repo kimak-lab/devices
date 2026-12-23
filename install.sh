@@ -15,6 +15,8 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN="$BIN_DIR/devices"
 ICON="$DATA_DIR/icons/hicolor/128x128/apps/devices.png"
 DESKTOP="$DATA_DIR/applications/devices.desktop"
+# Written by the app when "Launch at login" is on.
+AUTOSTART="${XDG_CONFIG_HOME:-$HOME/.config}/autostart/devices.desktop"
 
 say() { printf '%s\n' "$*"; }
 die() {
@@ -68,7 +70,7 @@ install_libs() {
 }
 
 uninstall() {
-  rm -f "$BIN" "$ICON" "$DESKTOP"
+  rm -f "$BIN" "$ICON" "$DESKTOP" "$AUTOSTART"
   refresh_desktop
   say "Device Manager was removed."
 }

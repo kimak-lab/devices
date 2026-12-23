@@ -2,6 +2,7 @@
   import * as audio from '../../bindings/devices/internal/audio';
   import { profileHint, profileLabel } from '../lib/audio';
   import Icon, { type IconName } from '../lib/Icon.svelte';
+  import Select from '../lib/Select.svelte';
   import VolumeControl from '../lib/VolumeControl.svelte';
   import { app, run } from '../lib/store.svelte';
 
@@ -36,6 +37,22 @@
     return 'speaker';
   }
 
+  function portOptions(n: audio.Node) {
+    return (n.ports ?? []).map((p) => ({
+      value: p.name,
+      label: p.description,
+      hint: p.available ? undefined : 'Not plugged in',
+      disabled: !p.available,
+    }));
+  }
+
+  // Unavailable profiles are hidden, except the active one.
+  function profileOptions(c: audio.Card) {
+    return (c.profiles ?? [])
+      .filter((p) => p.available || p.name === c.activeProfile)
+      .map((p) => ({ value: p.name, label: profileLabel(p) }));
+  }
+
   function busLabel(bus: string): string {
     return ({ bluetooth: 'Bluetooth', usb: 'USB', pci: 'Internal' } as Record<string, string>)[bus] ?? bus;
   }
@@ -59,17 +76,13 @@
         {#if n.bus}<span>{busLabel(n.bus)}</span>{/if}
         {#if n.state === 'running'}<span class="badge ok">Active</span>{/if}
         {#if n.ports.length > 1}
-          <select
+          <Select
+            small
+            label="Port"
             value={n.activePort}
-            onchange={(e) => setPort(kind, n, e.currentTarget.value)}
-            aria-label="Port"
-          >
-            {#each n.ports as p (p.name)}
-              <option value={p.name} disabled={!p.available}>
-                {p.description}{p.available ? '' : ' (not plugged in)'}
-              </option>
-            {/each}
-          </select>
+            options={portOptions(n)}
+            onchange={(port) => setPort(kind, n, port)}
+          />
         {/if}
       </div>
       <VolumeControl {kind} node={n} />
@@ -115,13 +128,12 @@
               {#if profileHint(c)}<span class="faint">{profileHint(c)}</span>{/if}
             </div>
           </div>
-          <select value={c.activeProfile} onchange={(e) => setProfile(c, e.currentTarget.value)} aria-label="Profile">
-            {#each c.profiles as p (p.name)}
-              {#if p.available || p.name === c.activeProfile}
-                <option value={p.name}>{profileLabel(p)}</option>
-              {/if}
-            {/each}
-          </select>
+          <Select
+            label="Profile"
+            value={c.activeProfile}
+            options={profileOptions(c)}
+            onchange={(profile) => setProfile(c, profile)}
+          />
         </div>
       {/each}
     </div>
@@ -136,31 +148,37 @@
     padding-top: 14px;
     padding-bottom: 10px;
   }
-  .node .row-sub select {
-    height: 26px;
-    font-size: 12.5px;
-  }
   .radio {
     flex: none;
-    width: 18px;
-    height: 18px;
-    margin-top: 9px;
+    width: 20px;
+    height: 20px;
+    margin-top: 8px;
     border-radius: 50%;
     border: 2px solid var(--track);
     background: var(--control);
     padding: 0;
     display: grid;
     place-items: center;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .radio::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    transform: scale(0);
+    transition: transform 0.18s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .radio:hover {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px var(--accent-soft);
   }
   .radio[aria-checked='true'] {
     border-color: var(--accent);
   }
   .radio[aria-checked='true']::after {
-    content: '';
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--accent);
+    transform: scale(1);
   }
   .server {
     margin: 16px 4px 0;

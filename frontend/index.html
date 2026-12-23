@@ -5,6 +5,19 @@
     <link rel="icon" type="image/png" href="/devices.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Device Manager</title>
+    <script>
+      // Before the first paint, to avoid a flash of the other theme.
+      // Keep in sync with src/lib/theme.svelte.ts.
+      (() => {
+        let choice;
+        try {
+          choice = localStorage.getItem('theme');
+        } catch {}
+        const dark =
+          choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      })();
+    </script>
   </head>
   <body>
     <div id="app"></div>

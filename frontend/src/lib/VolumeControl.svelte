@@ -7,6 +7,7 @@
 
   const svc = audio.Service;
   const STEP = 5;
+  const MAX = 150;
 
   // Local value shown while dragging, so that late backend events do not make
   // the slider jump.
@@ -16,7 +17,7 @@
   const vol = $derived(dragging ?? n.volume);
 
   function setVolume(value: number) {
-    value = Math.max(0, Math.min(150, Math.round(value)));
+    value = Math.max(0, Math.min(MAX, Math.round(value)));
     return run(() => (kind === 'sink' ? svc.SetSinkVolume(n.name, value) : svc.SetSourceVolume(n.name, value)));
   }
 
@@ -60,20 +61,22 @@
     <Icon name={muteIcon} size={17} />
   </button>
   <button class="btn ghost icon-only step" title="Decrease by {STEP}%" aria-label="Decrease volume"
-    disabled={n.volume <= 0} onclick={() => nudge(-1)}>−</button>
+    disabled={n.volume <= 0} onclick={() => nudge(-1)}><Icon name="minus" size={15} /></button>
   <input
     type="range"
     min="0"
-    max="150"
+    max={MAX}
     step="1"
     value={vol}
     class:dim={n.mute}
+    style:--ratio={Math.min(vol, MAX) / MAX}
     aria-label="Volume {n.description}"
+    aria-valuetext="{vol}%"
     oninput={(e) => onInput(+e.currentTarget.value)}
     onchange={(e) => onChange(+e.currentTarget.value)}
   />
   <button class="btn ghost icon-only step" title="Increase by {STEP}%" aria-label="Increase volume"
-    disabled={n.volume >= 150} onclick={() => nudge(1)}>+</button>
+    disabled={n.volume >= MAX} onclick={() => nudge(1)}><Icon name="plus" size={15} /></button>
   <span class="vol" class:over={vol > 100}>{vol}%</span>
 </div>
 
@@ -89,16 +92,39 @@
     margin-left: -8px;
   }
   .step {
-    font-size: 17px;
-    font-weight: 600;
-    line-height: 1;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
     color: var(--text-2);
   }
   .muted-btn {
     color: var(--danger);
   }
+  /* A gap in the track marks 100% on the 0–150 scale, and the part above it is
+     drawn in the warning color. */
+  input {
+    --over: var(--warn-fill);
+    --full: calc(var(--thumb) / 2 + (100% - var(--thumb)) * 2 / 3);
+  }
+  .volume input::-webkit-slider-runnable-track {
+    background:
+      linear-gradient(
+        to right,
+        transparent calc(var(--full) - 1px),
+        var(--popover) calc(var(--full) - 1px) calc(var(--full) + 1px),
+        transparent calc(var(--full) + 1px)
+      ),
+      linear-gradient(
+        to right,
+        var(--fill) min(var(--pos), var(--full)),
+        var(--over) min(var(--pos), var(--full)) var(--pos),
+        var(--track) var(--pos)
+      );
+  }
   input.dim {
-    opacity: 0.45;
+    --fill: var(--text-3);
+    --over: var(--text-3);
+    opacity: 0.55;
   }
   .vol {
     width: 44px;

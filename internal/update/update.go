@@ -1,9 +1,10 @@
 // Package update keeps the app up to date from its GitHub releases.
 //
 // A copy in the user's home folder (see install.sh) updates itself: the new
-// version is downloaded in the background and replaces the binary when the app
-// quits or restarts. Any other copy belongs to a package manager, so the user
-// is only told about the new version.
+// version is downloaded in the background, or on request if automatic updates
+// are off, and replaces the binary when the app quits or restarts. Any other
+// copy belongs to a package manager, so the user is only told about the new
+// version.
 package update
 
 import (
@@ -27,7 +28,7 @@ import (
 const (
 	repository = "kimak-lab/devices"
 
-	// EventState is emitted when a new version is found or ready to install.
+	// EventState is emitted when State changes.
 	EventState = "update:state"
 
 	firstCheck    = 10 * time.Second
@@ -42,7 +43,19 @@ const (
 // (-ldflags "-X devices/internal/update.apiBase=..."), to test updates locally.
 var apiBase string
 
-// State describes the newer version, if there is one.
+// What the service is doing, for State.Busy.
+const (
+	busyChecking    = "checking"
+	busyDownloading = "downloading"
+)
+
+// Shown to the user when a check they asked for fails. The log has the cause.
+var (
+	errCheck    = errors.New("Could not check for updates. Check your internet connection and try again.")
+	errDownload = errors.New("Could not download the update. Try again later.")
+)
+
+// State describes the newer version, if there is one, and the update checks.
 type State struct {
 	// Version is the newer version, or "" if the app is up to date.
 	Version string `json:"version"`
@@ -51,16 +64,30 @@ type State struct {
 	Ready bool `json:"ready"`
 	// URL is the release page.
 	URL string `json:"url"`
+	// Supported reports whether this build checks for updates at all.
+	Supported bool `json:"supported"`
+	// SelfManaged reports whether this copy can install updates itself. If
+	// false, it belongs to a package manager.
+	SelfManaged bool `json:"selfManaged"`
+	// Busy is "checking", "downloading", or "" when idle.
+	Busy string `json:"busy"`
+	// CheckedAt is the Unix time of the last successful check, or 0.
+	CheckedAt int64 `json:"checkedAt"`
 }
 
 // Service checks for updates in the background.
 type Service struct {
-	emit    func(name string, data any)
-	version string
-	exe     string
-	updater *updater.Updater
-	cancel  context.CancelFunc
-	done    chan struct{}
+	emit       func(name string, data any)
+	version    string
+	autoUpdate func() bool
+	exe        string
+	updater    *updater.Updater
+	ctx        context.Context // Ends when the app quits. Nil if not supported.
+	cancel     context.CancelFunc
+	done       chan struct{}
+
+	// work is held during a check or download, so that only one runs at a time.
+	work sync.Mutex
 
 	mu         sync.Mutex
 	state      State
@@ -68,9 +95,10 @@ type Service struct {
 }
 
 // New returns a Service for the given running version. It publishes state
-// changes through emit.
-func New(emit func(name string, data any), version string) *Service {
-	return &Service{emit: emit, version: version}
+// changes through emit, and asks autoUpdate whether it may download a new
+// version without a request from the user.
+func New(emit func(name string, data any), version string, autoUpdate func() bool) *Service {
+	return &Service{emit: emit, version: version, autoUpdate: autoUpdate}
 }
 
 func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) error {
@@ -90,9 +118,8 @@ func (s *Service) ServiceStartup(context.Context, application.ServiceOptions) er
 		removeStale(filepath.Dir(exe))
 	}
 
-	ctx, cancel := context.WithCancel(context.Background())
-	s.cancel, s.done = cancel, make(chan struct{})
-	go s.loop(ctx)
+	s.done = make(chan struct{})
+	go s.loop(s.ctx)
 	return nil
 }
 
@@ -108,11 +135,19 @@ func (s *Service) init(u *updater.Updater, exe string) error {
 		return err
 	}
 	s.updater, s.exe = u, exe
-	return u.Init(updater.Config{
+	if err := u.Init(updater.Config{
 		CurrentVersion: s.version,
 		Providers:      []updater.Provider{provider},
 		Window:         updater.WindowNone,
+	}); err != nil {
+		return err
+	}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
+	s.setState(func(st *State) {
+		st.Supported = true
+		st.SelfManaged = s.selfManaged()
 	})
+	return nil
 }
 
 func (s *Service) loop(ctx context.Context) {
@@ -125,40 +160,79 @@ func (s *Service) loop(ctx context.Context) {
 			return
 		case <-t.C:
 		}
-		if err := s.check(ctx); err != nil && ctx.Err() == nil {
+		if err := s.check(ctx, s.autoUpdate); err != nil && ctx.Err() == nil {
 			log.Printf("update: %v", err)
 		}
 		t.Reset(checkInterval)
 	}
 }
 
-// check looks for a newer version and, if this copy may update itself,
-// downloads it.
-func (s *Service) check(ctx context.Context) error {
-	if s.GetState().Ready {
+// failure is an error with a separate message for the user.
+type failure struct {
+	message error
+	cause   error
+}
+
+func (f failure) Error() string { return f.cause.Error() }
+
+// check looks for a newer version. If this copy may update itself and download
+// returns true, it also downloads that version. It does nothing if another
+// check is running.
+func (s *Service) check(ctx context.Context, download func() bool) error {
+	if !s.work.TryLock() {
+		return nil
+	}
+	defer s.work.Unlock()
+	st := s.GetState()
+	if st.Ready {
 		return nil // Already waiting to be installed.
 	}
+
+	s.setState(func(st *State) { st.Busy = busyChecking })
+	defer s.setState(func(st *State) { st.Busy = "" })
+
 	rel, err := s.updater.Check(ctx)
-	if err != nil || rel == nil {
-		return err
+	if err != nil {
+		return failure{errCheck, err}
+	}
+	now := time.Now().Unix()
+	if rel == nil {
+		s.setState(func(st *State) { st.Version, st.URL, st.CheckedAt = "", "", now })
+		return nil
 	}
 	url, _ := rel.Metadata["github.release.htmlURL"].(string)
-	st := State{Version: rel.Version, URL: url}
-	if s.selfManaged() {
-		// The updater installs releases without a checksum, so refuse them here.
-		if rel.Verification == nil {
-			return fmt.Errorf("release %s has no checksum for %s", rel.Version, rel.Artifact.Filename)
+	// Ask only now, because the user may change the setting during the check.
+	install := st.SelfManaged && download()
+	s.setState(func(st *State) {
+		st.Version, st.URL, st.CheckedAt = rel.Version, url, now
+		if install {
+			st.Busy = busyDownloading
 		}
-		if err := s.updater.DownloadAndInstall(ctx); err != nil {
-			return err
-		}
-		st.Ready = true
+	})
+	if !install {
+		return nil
 	}
-	s.mu.Lock()
-	s.state = st
-	s.mu.Unlock()
-	s.emit(EventState, st)
+	// The updater installs releases without a checksum, so refuse them here.
+	if rel.Verification == nil {
+		return failure{errDownload, fmt.Errorf("release %s has no checksum for %s", rel.Version, rel.Artifact.Filename)}
+	}
+	if err := s.updater.DownloadAndInstall(ctx); err != nil {
+		return failure{errDownload, err}
+	}
+	s.setState(func(st *State) { st.Ready = true })
 	return nil
+}
+
+// setState changes the state and publishes it if it is different.
+func (s *Service) setState(change func(*State)) {
+	s.mu.Lock()
+	old := s.state
+	change(&s.state)
+	st := s.state
+	s.mu.Unlock()
+	if st != old {
+		s.emit(EventState, st)
+	}
 }
 
 func (s *Service) ServiceShutdown() error {
@@ -167,6 +241,8 @@ func (s *Service) ServiceShutdown() error {
 	}
 	s.cancel()
 	<-s.done
+	// Wait for a check started by the user, and keep new ones from starting.
+	s.work.Lock()
 	if err := s.install(); err != nil {
 		log.Printf("update: cannot install the new version: %v", err)
 	}
@@ -192,11 +268,40 @@ func (s *Service) install() error {
 	return os.RemoveAll(filepath.Dir(staged))
 }
 
-// GetState returns the newer version, if one was found.
+// Version returns the running version, or "dev" for a build from source.
+func (s *Service) Version() string {
+	return s.version
+}
+
+// GetState returns the newer version, if one was found, and the update status.
 func (s *Service) GetState() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.state
+}
+
+// Check looks for a newer version now, and downloads it if automatic updates are
+// on.
+func (s *Service) Check() error {
+	return s.checkNow(s.autoUpdate)
+}
+
+// Download looks for the newest version and downloads it, even if automatic
+// updates are off.
+func (s *Service) Download() error {
+	return s.checkNow(func() bool { return true })
+}
+
+func (s *Service) checkNow(download func() bool) error {
+	if s.ctx == nil {
+		return errors.New("this build does not check for updates")
+	}
+	err := s.check(s.ctx, download)
+	if f, ok := errors.AsType[failure](err); ok {
+		log.Printf("update: %v", err)
+		return f.message
+	}
+	return err
 }
 
 // Restart quits the app and starts the downloaded version.

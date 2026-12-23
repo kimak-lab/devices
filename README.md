@@ -4,7 +4,7 @@
 
 # Device Manager
 
-Manage Bluetooth, batteries, USB, and audio on your Linux laptop from one window.
+Manage Bluetooth, Wi-Fi and Ethernet, batteries, USB, and audio on your Linux laptop from one window.
 
 [![Build](https://github.com/kimak-lab/devices/actions/workflows/build.yml/badge.svg)](https://github.com/kimak-lab/devices/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -13,15 +13,26 @@ Manage Bluetooth, batteries, USB, and audio on your Linux laptop from one window
 
 </div>
 
-Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), and Svelte. It talks to the services your distribution already runs (BlueZ, UPower, and PipeWire or PulseAudio), and it updates live as devices connect, disconnect, or change state.
+Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), and Svelte. It talks to the services your distribution already runs (BlueZ, NetworkManager, UPower, and PipeWire or PulseAudio), and it updates live as devices connect, disconnect, or change state.
 
 ## Features
+
+**Home**
+- See battery, network, sound, and every connected Bluetooth and USB device on one page
+- Watch the current download and upload speed of each connected adapter
+- Get a warning when the battery of the laptop or a device is low
 
 **Bluetooth**
 - Turn the adapter on or off, and scan for nearby devices
 - Pair with PIN, passkey, or confirmation dialogs, then connect, disconnect, or remove
 - Rename, trust, or block a device, and choose whether it may wake the laptop
 - Inspect the device class, vendor and product IDs, profiles, and 7-day battery history
+
+**Network**
+- Turn Wi-Fi on or off, scan, and connect, disconnect, or forget a network
+- See Ethernet cable status, and connect or disconnect wired adapters
+- Inspect each adapter's IP addresses, gateway, DNS, MAC address, link speed, and driver
+- New WEP, Enterprise, and hidden networks must be set up in your system settings
 
 **Battery**
 - Laptop battery level, status, time estimate, and health
@@ -35,6 +46,11 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 - Choose the default output and input
 - Set volume, mute, and port per device
 - Switch card profiles, such as A2DP (high quality) and HFP (with microphone)
+
+**Settings**
+- Open the app at login
+- Follow the system theme, or always use the light or dark one
+- Check for updates, and choose whether they download automatically
 
 ## Platform support
 
@@ -67,13 +83,17 @@ sudo pacman -U ./devices-linux-amd64.pkg.tar.zst      # Arch Linux
 
 ### macOS and Windows
 
-Not supported yet. Bluetooth, battery, USB, and audio are all read from Linux services, so the app has nothing to show on these systems. See [Platform support](#platform-support).
+Not supported yet. Bluetooth, network, battery, USB, and audio are all read from Linux services, so the app has nothing to show on these systems. See [Platform support](#platform-support).
 
 ### Updates
 
 A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its checksum, and installs it when you quit or choose **Restart now**.
 
+To choose when to download, turn off **Automatic updates** in **Settings**. The app still checks and tells you about new versions, but it downloads one only when you choose **Download**. **Check now** looks for a new version right away.
+
 If you installed a package (`.deb`, `.rpm`, or Arch Linux), the app only tells you when a new version is available. Builds from source never check for updates.
+
+The installed version is shown at the bottom of the sidebar. In a terminal, run `devices --version`.
 
 ### Build from source
 
@@ -88,14 +108,14 @@ You need:
 ```bash
 # Debian / Ubuntu
 sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev \
-  bluez upower pulseaudio-utils
+  bluez network-manager upower pulseaudio-utils
 
 # Fedora
 sudo dnf install gcc pkgconf-pkg-config gtk4-devel webkitgtk6.0-devel \
-  bluez upower pulseaudio-utils
+  bluez NetworkManager upower pulseaudio-utils
 
 # Arch Linux
-sudo pacman -S --needed base-devel gtk4 webkitgtk-6.0 bluez upower libpulse
+sudo pacman -S --needed base-devel gtk4 webkitgtk-6.0 bluez networkmanager upower libpulse
 ```
 
 **2. Install the Wails CLI**
@@ -122,6 +142,7 @@ If one of these is missing, the rest of the app keeps working.
 | Tab | Needs |
 |-----|-------|
 | Bluetooth | `bluetoothd` (BlueZ); battery history also needs `upower` |
+| Network | NetworkManager |
 | Battery | `upower` |
 | USB | Nothing extra; `usb.ids` (from `usbutils` or `hwdata`) improves device names |
 | Audio | `pactl` with JSON output (PulseAudio tools 16 or later), and PipeWire or PulseAudio |
@@ -140,6 +161,7 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 | Service | Reads and controls | Watches |
 |---------|--------------------|---------|
 | `internal/bluetooth` | BlueZ over D-Bus | D-Bus signals |
+| `internal/network` | NetworkManager over D-Bus, and traffic counters in `/sys/class/net` | D-Bus signals; Home reads the counters every second while it is open |
 | `internal/power` | UPower over D-Bus (read-only) | D-Bus signals, plus a 30-second poll |
 | `internal/usb` | `/sys/bus/usb/devices` (read-only) | Kernel uevents over netlink |
 | `internal/audio` | `pactl` | `pactl subscribe` |
@@ -148,7 +170,7 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 
 ```
 main.go                 service and event registration, main window
-internal/               one package per service, plus debounce and update
+internal/               one package per service, plus debounce, settings, and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
 frontend/bindings/      generated TypeScript bindings (do not edit)
@@ -185,7 +207,7 @@ go test -race . ./internal/...
 
 ## Acknowledgements
 
-Built on [Wails](https://wails.io), [Svelte](https://svelte.dev), [godbus](https://github.com/godbus/dbus), [BlueZ](https://www.bluez.org), [UPower](https://upower.freedesktop.org), and [PipeWire](https://pipewire.org).
+Built on [Wails](https://wails.io), [Svelte](https://svelte.dev), [godbus](https://github.com/godbus/dbus), [BlueZ](https://www.bluez.org), [NetworkManager](https://networkmanager.dev), [UPower](https://upower.freedesktop.org), and [PipeWire](https://pipewire.org).
 
 ## License
 

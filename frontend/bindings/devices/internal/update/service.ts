@@ -15,7 +15,23 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as $models from "./models.js";
 
 /**
- * GetState returns the newer version, if one was found.
+ * Check looks for a newer version now, and downloads it if automatic updates are
+ * on.
+ */
+export function Check(): $CancellablePromise<void> {
+    return $Call.ByID(1408618211);
+}
+
+/**
+ * Download looks for the newest version and downloads it, even if automatic
+ * updates are off.
+ */
+export function Download(): $CancellablePromise<void> {
+    return $Call.ByID(1994061837);
+}
+
+/**
+ * GetState returns the newer version, if one was found, and the update status.
  */
 export function GetState(): $CancellablePromise<$models.State> {
     return $Call.ByID(3138851556);
@@ -26,4 +42,11 @@ export function GetState(): $CancellablePromise<$models.State> {
  */
 export function Restart(): $CancellablePromise<void> {
     return $Call.ByID(2035108040);
+}
+
+/**
+ * Version returns the running version, or "dev" for a build from source.
+ */
+export function Version(): $CancellablePromise<string> {
+    return $Call.ByID(970912299);
 }

@@ -1,24 +1,31 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { Browser } from '@wailsio/runtime';
   import Icon, { type IconName } from './lib/Icon.svelte';
   import PairingDialog from './lib/PairingDialog.svelte';
   import UpdateNotice from './lib/UpdateNotice.svelte';
-  import { app, start, toasts } from './lib/store.svelte';
+  import { releaseURL } from './lib/links';
+  import { app, run, start, toasts } from './lib/store.svelte';
+  import Home from './views/Home.svelte';
   import Bluetooth from './views/Bluetooth.svelte';
+  import Network from './views/Network.svelte';
   import Battery from './views/Battery.svelte';
   import Usb from './views/Usb.svelte';
   import Audio from './views/Audio.svelte';
+  import Settings from './views/Settings.svelte';
 
-  type Tab = 'bluetooth' | 'battery' | 'usb' | 'audio';
+  const tabs = ['home', 'bluetooth', 'network', 'battery', 'usb', 'audio', 'settings'] as const;
+  type Tab = (typeof tabs)[number];
 
   let tab = $state<Tab>(loadTab());
 
   function loadTab(): Tab {
     try {
       const t = location.hash.slice(1) || localStorage.getItem('tab');
-      if (t === 'bluetooth' || t === 'battery' || t === 'usb' || t === 'audio') return t;
-    } catch {}
-    return 'bluetooth';
+      return tabs.find((id) => id === t) ?? 'home';
+    } catch {
+      return 'home';
+    }
   }
 
   function select(t: Tab) {
@@ -29,11 +36,18 @@
   }
 
   const nav = $derived<{ id: Tab; label: string; icon: IconName; count: string }[]>([
+    { id: 'home', label: 'Home', icon: 'home', count: '' },
     {
       id: 'bluetooth',
       label: 'Bluetooth',
       icon: 'bluetooth',
       count: app.bluetooth ? `${app.bluetooth.devices.filter((d) => d.connected).length}` : '',
+    },
+    {
+      id: 'network',
+      label: 'Network',
+      icon: 'wifi',
+      count: app.network ? `${(app.network.devices ?? []).filter((d) => d.state === 'connected').length}` : '',
     },
     {
       id: 'battery',
@@ -53,13 +67,17 @@
       icon: 'volume',
       count: app.audio ? `${app.audio.sinks.length + app.audio.sources.length}` : '',
     },
+    { id: 'settings', label: 'Settings', icon: 'settings', count: '' },
   ]);
 
   const titles: Record<Tab, { title: string; sub: string }> = {
+    home: { title: 'Home', sub: 'Your devices at a glance' },
     bluetooth: { title: 'Bluetooth', sub: 'Connect, pair, and manage wireless devices' },
+    network: { title: 'Network', sub: 'Wi-Fi and Ethernet connections' },
     battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
     usb: { title: 'USB', sub: 'Devices plugged into USB ports, updated automatically' },
     audio: { title: 'Audio', sub: 'Outputs, inputs, volume, and sound device profiles' },
+    settings: { title: 'Settings', sub: 'Startup, theme, and updates' },
   };
 
   onMount(start);
@@ -89,9 +107,18 @@
       {/each}
     </nav>
 
-    {#if app.update?.version}
-      <UpdateNotice update={app.update} />
-    {/if}
+    <div class="sidebar-foot">
+      {#if app.update?.version}
+        <UpdateNotice update={app.update} />
+      {/if}
+      {#if app.version === 'dev'}
+        <span class="version">Development build</span>
+      {:else if app.version}
+        <button class="link version" title="View release notes" onclick={() => run(() => Browser.OpenURL(releaseURL(app.version)))}>
+          v{app.version}
+        </button>
+      {/if}
+    </div>
   </aside>
 
   <main>
@@ -100,14 +127,20 @@
       <p class="muted">{titles[tab].sub}</p>
     </header>
     <div class="content">
-      {#if tab === 'bluetooth'}
+      {#if tab === 'home'}
+        <Home onOpen={select} />
+      {:else if tab === 'bluetooth'}
         <Bluetooth />
+      {:else if tab === 'network'}
+        <Network />
       {:else if tab === 'battery'}
         <Battery />
       {:else if tab === 'usb'}
         <Usb />
-      {:else}
+      {:else if tab === 'audio'}
         <Audio />
+      {:else}
+        <Settings />
       {/if}
     </div>
   </main>
@@ -227,6 +260,21 @@
   }
   .nav-count {
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-3);
+  }
+
+  .sidebar-foot {
+    margin-top: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .version {
+    align-self: flex-start;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
     color: var(--text-3);
   }

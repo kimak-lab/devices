@@ -13,9 +13,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/updater"
 )
 
@@ -74,7 +76,11 @@ func goodSums(name string, data []byte) string {
 	return fmt.Sprintf("%x  %s\n", sha256.Sum256(data), name)
 }
 
-// newService returns a service for an old binary in a temporary home folder.
+func always() bool { return true }
+func never() bool  { return false }
+
+// newService returns a service for an old binary in a temporary home folder,
+// with automatic updates on. The returned events start after the setup.
 func newService(t *testing.T, version string) (*Service, *[]State) {
 	t.Helper()
 	home := t.TempDir()
@@ -84,11 +90,24 @@ func newService(t *testing.T, version string) (*Service, *[]State) {
 		t.Fatal(err)
 	}
 	var events []State
-	s := New(func(_ string, data any) { events = append(events, data.(State)) }, version)
+	s := New(func(_ string, data any) { events = append(events, data.(State)) }, version, always)
 	if err := s.init(updater.New(fakeHost{}), exe); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(s.cancel)
+	events = nil
 	return s, &events
+}
+
+// checkedNow verifies that the last check just succeeded, and returns the state
+// without its time so that it can be compared.
+func checkedNow(t *testing.T, st State) State {
+	t.Helper()
+	if age := time.Now().Unix() - st.CheckedAt; age < 0 || age > 60 {
+		t.Errorf("CheckedAt = %d, want the current time", st.CheckedAt)
+	}
+	st.CheckedAt = 0
+	return st
 }
 
 func content(t *testing.T, path string) string {
@@ -103,12 +122,19 @@ func content(t *testing.T, path string) string {
 func TestInstallsOnQuit(t *testing.T) {
 	serveRelease(t, goodSums)
 	s, events := newService(t, "1.0.0")
-	if err := s.check(context.Background()); err != nil {
+	if err := s.Check(); err != nil {
 		t.Fatal(err)
 	}
-	want := State{Version: "1.1.0", Ready: true, URL: "https://example.com/v1.1.0"}
-	if len(*events) != 1 || (*events)[0] != want {
-		t.Fatalf("events = %+v, want one %+v", *events, want)
+	want := State{Version: "1.1.0", Ready: true, URL: "https://example.com/v1.1.0", Supported: true, SelfManaged: true}
+	if got := checkedNow(t, s.GetState()); got != want {
+		t.Fatalf("state = %+v, want %+v", got, want)
+	}
+	var busy []string
+	for _, e := range *events {
+		busy = append(busy, e.Busy)
+	}
+	if want := []string{"checking", "downloading", "downloading", ""}; !slices.Equal(busy, want) {
+		t.Fatalf("busy = %q, want %q", busy, want)
 	}
 	if got := content(t, s.exe); got != "old version" {
 		t.Fatalf("binary replaced before quitting: %q", got)
@@ -130,12 +156,12 @@ func TestInstallsOnQuit(t *testing.T) {
 
 func TestUpToDate(t *testing.T) {
 	serveRelease(t, goodSums)
-	s, events := newService(t, "1.1.0")
-	if err := s.check(context.Background()); err != nil {
+	s, _ := newService(t, "1.1.0")
+	if err := s.Check(); err != nil {
 		t.Fatal(err)
 	}
-	if len(*events) != 0 || s.GetState() != (State{}) {
-		t.Fatalf("unexpected update: %+v", s.GetState())
+	if got := checkedNow(t, s.GetState()); got != (State{Supported: true, SelfManaged: true}) {
+		t.Fatalf("unexpected update: %+v", got)
 	}
 }
 
@@ -146,15 +172,18 @@ func TestRejectsBadChecksums(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			serveRelease(t, sums)
-			s, events := newService(t, "1.0.0")
-			if err := s.check(context.Background()); err == nil {
-				t.Fatal("check succeeded, want an error")
+			s, _ := newService(t, "1.0.0")
+			if err := s.Check(); err != errDownload {
+				t.Fatalf("err = %v, want %v", err, errDownload)
 			}
 			if err := s.install(); err != nil {
 				t.Fatal(err)
 			}
-			if got := content(t, s.exe); got != "old version" || len(*events) != 0 {
-				t.Fatalf("binary = %q, events = %+v", got, *events)
+			if got := content(t, s.exe); got != "old version" {
+				t.Fatalf("binary = %q", got)
+			}
+			if st := s.GetState(); st.Ready || st.Busy != "" {
+				t.Fatalf("state = %+v, want idle and not ready", st)
 			}
 		})
 	}
@@ -164,14 +193,87 @@ func TestPackagedCopyOnlyNotifies(t *testing.T) {
 	serveRelease(t, goodSums)
 	s, _ := newService(t, "1.0.0")
 	t.Setenv("HOME", t.TempDir()) // The binary is now outside the home folder.
-	if err := s.check(context.Background()); err != nil {
+	s.setState(func(st *State) { st.SelfManaged = s.selfManaged() })
+	// Not even a request may replace a file of the package manager.
+	if err := s.Download(); err != nil {
 		t.Fatal(err)
 	}
-	if st := s.GetState(); st.Version != "1.1.0" || st.Ready {
+	if err := s.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.GetState(); st.Version != "1.1.0" || st.Ready || st.SelfManaged {
 		t.Fatalf("state = %+v, want 1.1.0 and not ready", st)
 	}
 	if p := s.updater.DownloadedPath(); p != "" {
 		t.Fatalf("downloaded %s for a packaged copy", p)
+	}
+}
+
+func TestDownloadsOnRequest(t *testing.T) {
+	serveRelease(t, goodSums)
+	s, _ := newService(t, "1.0.0")
+	s.autoUpdate = never
+	if err := s.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.GetState(); st.Version != "1.1.0" || st.Ready || st.Busy != "" {
+		t.Fatalf("state = %+v, want 1.1.0, idle, and not ready", st)
+	}
+	if p := s.updater.DownloadedPath(); p != "" {
+		t.Fatalf("downloaded %s without a request", p)
+	}
+	if err := s.Download(); err != nil {
+		t.Fatal(err)
+	}
+	if st := s.GetState(); !st.Ready || st.Busy != "" {
+		t.Fatalf("state = %+v, want idle and ready", st)
+	}
+	if err := s.install(); err != nil {
+		t.Fatal(err)
+	}
+	if got := content(t, s.exe); got != newBinary {
+		t.Fatalf("binary = %q, want %q", got, newBinary)
+	}
+}
+
+func TestFailedCheck(t *testing.T) {
+	apiBase = "http://127.0.0.1:0"
+	t.Cleanup(func() { apiBase = "" })
+	s, _ := newService(t, "1.0.0")
+	if err := s.Check(); err != errCheck {
+		t.Fatalf("err = %v, want %v", err, errCheck)
+	}
+	if st := s.GetState(); st.Busy != "" || st.CheckedAt != 0 {
+		t.Fatalf("state = %+v, want idle and never checked", st)
+	}
+}
+
+func TestOneCheckAtATime(t *testing.T) {
+	serveRelease(t, goodSums)
+	s, events := newService(t, "1.0.0")
+	s.work.Lock()
+	defer s.work.Unlock()
+	if err := s.Check(); err != nil {
+		t.Fatal(err)
+	}
+	if len(*events) != 0 {
+		t.Fatalf("a second check ran: %+v", *events)
+	}
+}
+
+func TestUnsupportedBuild(t *testing.T) {
+	s := New(func(string, any) {}, "dev", always)
+	if err := s.ServiceStartup(context.Background(), application.ServiceOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if s.Check() == nil || s.Download() == nil {
+		t.Error("a development build checked for updates")
+	}
+	if s.GetState().Supported {
+		t.Error("a development build reports that it supports updates")
+	}
+	if err := s.ServiceShutdown(); err != nil {
+		t.Fatal(err)
 	}
 }
 

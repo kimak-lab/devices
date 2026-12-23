@@ -451,7 +451,6 @@
     color: var(--text-2);
   }
   .big-icon.on {
-    background: var(--accent-soft);
     color: var(--accent);
   }
   .head-main {

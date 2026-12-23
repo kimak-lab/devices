@@ -2,11 +2,15 @@ package main
 
 import (
 	"embed"
+	"fmt"
 	"log"
+	"os"
 
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
+	"devices/internal/network"
 	"devices/internal/power"
+	"devices/internal/settings"
 	"devices/internal/update"
 	"devices/internal/usb"
 
@@ -22,11 +26,17 @@ func init() {
 	application.RegisterEvent[bluetooth.PairingPrompt](bluetooth.EventPairing)
 	application.RegisterEvent[power.State](power.EventState)
 	application.RegisterEvent[usb.State](usb.EventState)
+	application.RegisterEvent[network.State](network.EventState)
 	application.RegisterEvent[audio.State](audio.EventState)
 	application.RegisterEvent[update.State](update.EventState)
 }
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		fmt.Println("devices", version)
+		return
+	}
+
 	var app *application.App
 	emit := func(name string, data any) {
 		if app != nil {
@@ -34,15 +44,18 @@ func main() {
 		}
 	}
 
+	prefs := settings.New()
 	app = application.New(application.Options{
 		Name:        "Device Manager",
-		Description: "Manage laptop peripherals: Bluetooth, battery, USB, and audio",
+		Description: "Manage laptop peripherals: Bluetooth, network, battery, USB, and audio",
 		Services: []application.Service{
 			application.NewService(bluetooth.New(emit)),
+			application.NewService(network.New(emit)),
 			application.NewService(power.New(emit)),
 			application.NewService(usb.New(emit)),
 			application.NewService(audio.New(emit)),
-			application.NewService(update.New(emit, version)),
+			application.NewService(prefs),
+			application.NewService(update.New(emit, version, prefs.AutoUpdate)),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),

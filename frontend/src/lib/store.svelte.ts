@@ -1,20 +1,25 @@
 import { Events } from '@wailsio/runtime';
 import * as bluetooth from '../../bindings/devices/internal/bluetooth';
+import * as network from '../../bindings/devices/internal/network';
 import * as power from '../../bindings/devices/internal/power';
 import * as usb from '../../bindings/devices/internal/usb';
 import * as audio from '../../bindings/devices/internal/audio';
+import * as settings from '../../bindings/devices/internal/settings';
 import * as update from '../../bindings/devices/internal/update';
-import { AudioState, BatteryState, BluetoothPairing, BluetoothState, UpdateState, UsbState } from '../../bindings/events';
+import { AudioState, BatteryState, BluetoothPairing, BluetoothState, NetworkState, UpdateState, UsbState } from '../../bindings/events';
 
 // Global app state. Each section is loaded once at startup, then replaced as a
 // whole whenever the backend emits a change event.
 export const app = $state({
   bluetooth: null as bluetooth.State | null,
+  network: null as network.State | null,
   power: null as power.State | null,
   usb: null as usb.State | null,
   audio: null as audio.State | null,
   pairing: null as bluetooth.PairingPrompt | null,
+  settings: null as settings.State | null,
   update: null as update.State | null,
+  version: '',
 });
 
 export const toasts = $state<{ id: number; kind: 'error' | 'info'; text: string }[]>([]);
@@ -29,7 +34,7 @@ export function toast(text: string, kind: 'error' | 'info' = 'info') {
   }, kind === 'error' ? 7000 : 3500);
 }
 
-function errorText(err: unknown): string {
+export function errorText(err: unknown): string {
   if (err && typeof err === 'object' && 'message' in err) return String((err as Error).message);
   return String(err);
 }
@@ -53,6 +58,7 @@ export function start() {
   started = true;
 
   Events.On(BluetoothState, (ev) => (app.bluetooth = ev.data));
+  Events.On(NetworkState, (ev) => (app.network = ev.data));
   Events.On(BatteryState, (ev) => (app.power = ev.data));
   Events.On(UsbState, (ev) => (app.usb = ev.data));
   Events.On(AudioState, (ev) => (app.audio = ev.data));
@@ -61,13 +67,16 @@ export function start() {
     app.pairing = ev.data.kind === 'close' ? null : ev.data;
   });
 
+  update.Service.Version().then((v) => (app.version = v));
   refreshAll();
 }
 
 export function refreshAll() {
   bluetooth.Service.GetState().then((s) => (app.bluetooth = s));
+  network.Service.GetState().then((s) => (app.network = s));
   power.Service.GetState().then((s) => (app.power = s));
   usb.Service.GetState().then((s) => (app.usb = s));
   audio.Service.GetState().then((s) => (app.audio = s));
+  settings.Service.GetState().then((s) => (app.settings = s));
   update.Service.GetState().then((s) => (app.update = s));
 }
