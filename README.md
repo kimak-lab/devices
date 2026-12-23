@@ -73,7 +73,7 @@ Not supported yet. Bluetooth, battery, USB, and audio are all read from Linux se
 
 A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its checksum, and installs it when you quit or choose **Restart now**.
 
-If you installed a package (`.deb`, `.rpm`, or Arch Linux) or use the AppImage, the app only tells you when a new version is available. Builds from source never check for updates.
+If you installed a package (`.deb`, `.rpm`, or Arch Linux), the app only tells you when a new version is available. Builds from source never check for updates.
 
 ### Build from source
 
@@ -161,7 +161,7 @@ scripts/set-version.sh  writes the release version into version.go and package m
 
 ### Releasing
 
-Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, Arch Linux, and AppImage for Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
+Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, and Arch Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
 
 Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, and `SHA256SUMS`, so keep those names.
 

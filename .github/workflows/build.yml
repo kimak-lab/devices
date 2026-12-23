@@ -3,7 +3,8 @@ name: Build
 on:
   push:
     tags: ["v*"]
-  # Untuk uji coba build secara manual dari tab Actions.
+  # Untuk uji coba build, dan untuk mengisi cache: tag hanya bisa memakai cache
+  # dari main, jadi jalankan manual di main setelah go.sum atau Wails berubah.
   workflow_dispatch:
 
 permissions:
@@ -32,8 +33,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Cache Go
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-check-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-check-${{ steps.go.outputs.go-version }}-
+            go-check-
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -73,8 +86,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
+        id: go
         with:
           go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Cache Go
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ matrix.name }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}
+          restore-keys: |
+            go-${{ matrix.name }}-${{ steps.go.outputs.go-version }}-
+            go-${{ matrix.name }}-
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
@@ -84,12 +109,21 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends $LINUX_DEPS \
-            file patchelf librsvg2-dev
+          sudo apt-get install -y --no-install-recommends $LINUX_DEPS
 
       # Versi CLI selalu mengikuti versi Wails di go.mod.
+      - name: Get Wails version
+        id: wails
+        run: echo "version=$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)" >> "$GITHUB_OUTPUT"
+      - name: Cache Wails CLI
+        id: wails-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin/wails3
+          key: wails3-${{ matrix.name }}-${{ steps.wails.outputs.version }}
       - name: Install Wails CLI
-        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+        if: steps.wails-cache.outputs.cache-hit != 'true'
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@${{ steps.wails.outputs.version }}"
 
       - name: Set version from tag
         if: github.ref_type == 'tag'
@@ -110,7 +144,6 @@ jobs:
           cp bin/devices.deb "$out.deb"
           cp bin/devices.rpm "$out.rpm"
           cp bin/devices.pkg.tar.zst "$out.pkg.tar.zst"
-          cp bin/devices-*.AppImage "$out.AppImage"
           # Dipakai install.sh dan auto-update: arsip hanya boleh berisi binary.
           tar -czf "$out.tar.gz" -C bin devices
           # Ikon untuk install.sh; cukup diunggah oleh satu job.
