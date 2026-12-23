@@ -81,6 +81,7 @@ tasks:
     dir: frontend
     sources:
       - "**/*"
+      - ../internal/i18n/*.json
       - exclude: node_modules/**/*
     generates:
       - dist/**/*

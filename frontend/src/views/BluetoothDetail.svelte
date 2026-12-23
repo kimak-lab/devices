@@ -5,11 +5,12 @@
   import * as audio from '../../bindings/devices/internal/audio';
   import BatteryHistory from '../lib/BatteryHistory.svelte';
   import Meter from '../lib/Meter.svelte';
-  import VolumeControl from '../lib/VolumeControl.svelte';
+  import NodeVolume from '../lib/NodeVolume.svelte';
   import Icon, { bluezIcon } from '../lib/Icon.svelte';
   import { profileHint, profileKind, profileLabel } from '../lib/audio';
   import { audioCard, batteryInfo, batteryLevel } from '../lib/bt';
   import { app, run, toast } from '../lib/store.svelte';
+  import { t } from '../lib/i18n.svelte';
 
   let {
     device: d,
@@ -40,7 +41,7 @@
       return;
     }
     power.Service.GetHistory(path, HISTORY_HOURS)
-      .then((h) => (history = h))
+      .then((h) => (history = h ?? []))
       .catch(() => (history = []));
   });
 
@@ -59,7 +60,7 @@
     act(
       '',
       () => (kind === 'sink' ? audio.Service.SetDefaultSink(n.name) : audio.Service.SetDefaultSource(n.name)),
-      `${d.name} is now the default ${kind === 'sink' ? 'output' : 'input'}`,
+      t(kind === 'sink' ? '{name} is now the default output' : '{name} is now the default input', { name: d.name }),
     );
   }
 
@@ -67,10 +68,10 @@
 
   function setProfile(c: audio.Card, p: audio.Profile) {
     if (p.name === c.activeProfile) return;
-    act('Changing profile…', () => audio.Service.SetCardProfile(c.name, p.name), `Profile: ${profileLabel(p)}`);
+    act(t('Changing profile…'), () => audio.Service.SetCardProfile(c.name, p.name), t('Profile: {name}', { name: profileLabel(p) }));
   }
 
-  const kind = $derived([info.majorClass, info.minorClass].filter(Boolean).join(' · ') || 'Unknown');
+  const kind = $derived([info.majorClass, info.minorClass].filter(Boolean).join(' · ') || t('Unknown'));
 
   // True when the vendor ID does not match the device name, e.g. a Keychron
   // keyboard that identifies itself as Apple in Mac mode.
@@ -81,12 +82,12 @@
     return !d.name.toLowerCase().includes(brand) && !info.name.toLowerCase().includes(brand);
   });
 
-  const reconnectLabel: Record<string, string> = {
-    none: 'Does not reconnect automatically',
-    host: 'Laptop reconnects',
-    device: 'Device reconnects',
-    any: 'Laptop or device',
-  };
+  const reconnectLabel = $derived<Record<string, string>>({
+    none: t('Does not reconnect automatically'),
+    host: t('Laptop reconnects'),
+    device: t('Device reconnects'),
+    any: t('Laptop or device'),
+  });
 
   async function act(label: string, fn: () => Promise<void>, ok?: string) {
     busy = label;
@@ -106,21 +107,21 @@
     const v = aliasDraft.trim();
     editing = false;
     if (v === d.name) return;
-    await act('', () => bt.SetAlias(d.path, v), v ? 'Name changed' : 'Original name restored');
+    await act('', () => bt.SetAlias(d.path, v), v ? t('Name changed') : t('Original name restored'));
   }
 
   async function remove() {
     confirmRemove = false;
-    await act('Removing…', () => bt.Remove(d.path), `${d.name} removed`);
+    await act(t('Removing…'), () => bt.Remove(d.path), t('{name} removed', { name: d.name }));
     onBack();
   }
 
   async function copy(text: string) {
     try {
       await Clipboard.SetText(text);
-      toast('Copied to clipboard');
+      toast(t('Copied to clipboard'));
     } catch {
-      toast('Copy failed', 'error');
+      toast(t('Copy failed'), 'error');
     }
   }
 
@@ -130,7 +131,7 @@
 </script>
 
 <button class="back btn ghost" onclick={onBack}>
-  <span class="back-chev"><Icon name="chevron" size={16} /></span>All devices
+  <span class="back-chev"><Icon name="chevron" size={16} /></span>{t('All devices')}
 </button>
 
 <div class="card head">
@@ -145,54 +146,54 @@
         }}
       >
         <!-- svelte-ignore a11y_autofocus -->
-        <input type="text" bind:value={aliasDraft} autofocus maxlength="248" aria-label="Device name"
+        <input type="text" bind:value={aliasDraft} autofocus maxlength="248" aria-label={t('Device name')}
           onkeydown={(e) => e.key === 'Escape' && (editing = false)} />
-        <button class="btn primary" type="submit"><Icon name="check" size={16} />Save</button>
-        <button class="btn" type="button" onclick={() => (editing = false)}>Cancel</button>
+        <button class="btn primary" type="submit"><Icon name="check" size={16} />{t('Save')}</button>
+        <button class="btn" type="button" onclick={() => (editing = false)}>{t('Cancel')}</button>
       </form>
       {#if info.name && aliasDraft.trim() !== info.name}
         <button class="link" type="button" onclick={() => (aliasDraft = '')}>
-          Clear to restore the original name "{info.name}"
+          {t('Clear to restore the original name "{name}"', { name: info.name })}
         </button>
       {/if}
     {:else}
       <div class="title-row">
         <h2>{d.name}</h2>
-        <button class="btn ghost icon-only" title="Rename" onclick={startEdit} disabled={!!busy}>
+        <button class="btn ghost icon-only" title={t('Rename')} onclick={startEdit} disabled={!!busy}>
           <Icon name="pencil" size={16} />
         </button>
       </div>
       {#if info.name && info.name !== d.name}
-        <div class="faint">Original name: {info.name}</div>
+        <div class="faint">{t('Original name: {name}', { name: info.name })}</div>
       {/if}
     {/if}
     <div class="row-sub badges">
       {#if busy}
         <span class="badge accent"><Icon name="loader" size={12} class="spin" />{busy}</span>
       {:else if d.connected}
-        <span class="badge ok">Connected</span>
+        <span class="badge ok">{t('Connected')}</span>
       {:else if d.paired}
-        <span class="badge">Not connected</span>
+        <span class="badge">{t('Not connected')}</span>
       {:else}
-        <span class="badge">Not paired</span>
+        <span class="badge">{t('Not paired')}</span>
       {/if}
-      {#if d.blocked}<span class="badge danger">Blocked</span>{/if}
+      {#if d.blocked}<span class="badge danger">{t('Blocked')}</span>{/if}
       <span>{kind}</span>
     </div>
   </div>
   <div class="head-actions">
     {#if d.connected}
-      <button class="btn" disabled={!!busy} onclick={() => act('Disconnecting…', () => bt.Disconnect(d.path))}>
-        <Icon name="unlink" size={16} />Disconnect
+      <button class="btn" disabled={!!busy} onclick={() => act(t('Disconnecting…'), () => bt.Disconnect(d.path))}>
+        <Icon name="unlink" size={16} />{t('Disconnect')}
       </button>
     {:else if d.paired}
       <button class="btn primary" disabled={!!busy || !adapter?.powered || d.blocked}
-        onclick={() => act('Connecting…', () => bt.Connect(d.path), `${d.name} connected`)}>
-        <Icon name="link" size={16} />Connect
+        onclick={() => act(t('Connecting…'), () => bt.Connect(d.path), t('{name} connected', { name: d.name }))}>
+        <Icon name="link" size={16} />{t('Connect')}
       </button>
     {:else}
       <button class="btn primary" disabled={!!busy || !adapter?.powered}
-        onclick={() => act('Pairing…', () => bt.Pair(d.path), `${d.name} paired`)}>Pair</button>
+        onclick={() => act(t('Pairing…'), () => bt.Pair(d.path), t('{name} paired', { name: d.name }))}>{t('Pair')}</button>
     {/if}
   </div>
 </div>
@@ -202,9 +203,9 @@
     {@const lvl = batteryLevel(battery.percentage)}
     <section class="card pad span-2">
       <div class="sec-head">
-        <h3>Battery</h3>
+        <h3>{t('Battery')}</h3>
         <span class="faint small">
-          {battery.source === 'bluez' ? 'Reported via BlueZ (Battery1)' : 'Reported via HID to UPower'}
+          {battery.source === 'bluez' ? t('Reported via BlueZ (Battery1)') : t('Reported via HID to UPower')}
         </span>
       </div>
       <div class="bat-top">
@@ -212,14 +213,14 @@
         <div class="bat-meter">
           <Meter value={battery.percentage} height={10} />
           {#if battery.upower?.state === 'fully-charged'}
-            <span class="faint small">Fully charged</span>
+            <span class="faint small">{t('Fully charged')}</span>
           {:else if battery.upower?.state === 'charging'}
-            <span class="faint small">Charging</span>
+            <span class="faint small">{t('Charging')}</span>
           {/if}
         </div>
       </div>
       {#if battery.upower}
-        <div class="sub-title">7-day history</div>
+        <div class="sub-title">{t('7-day history')}</div>
         <BatteryHistory points={history} hours={HISTORY_HOURS} />
       {/if}
     </section>
@@ -227,30 +228,30 @@
 
   {#if sinks.length || sources.length}
     <section class="card span-2">
-      <h3 class="pad-h">Volume</h3>
+      <h3 class="pad-h">{t('Volume')}</h3>
       <div class="list">
         {#each [...sinks.map((n) => ['sink', n] as const), ...sources.map((n) => ['source', n] as const)] as [k, n] (n.name)}
           <div class="row vol-row">
             <div class="row-icon" class:on={n.isDefault}><Icon name={k === 'sink' ? 'headphones' : 'mic'} size={18} /></div>
             <div class="row-main">
               <div class="row-sub">
-                <span class="row-title">{k === 'sink' ? 'Output' : 'Microphone'}</span>
+                <span class="row-title">{k === 'sink' ? t('Output') : t('Microphone')}</span>
                 {#if n.isDefault}
-                  <span class="badge accent">Default</span>
+                  <span class="badge accent">{t('Default')}</span>
                 {:else}
                   <button class="link" disabled={!!busy} onclick={() => makeDefault(k, n)}>
-                    Set as default {k === 'sink' ? 'output' : 'input'}
+                    {k === 'sink' ? t('Set as default output') : t('Set as default input')}
                   </button>
                 {/if}
               </div>
-              <VolumeControl kind={k} node={n} />
+              <NodeVolume kind={k} node={n} />
             </div>
           </div>
         {/each}
       </div>
       {#if sinks.some((n) => !n.isDefault)}
         <p class="faint small vol-note">
-          Keyboard volume keys and the desktop panel only control the default output.
+          {t('Keyboard volume keys and the desktop panel only control the default output.')}
         </p>
       {/if}
     </section>
@@ -259,10 +260,10 @@
   {#if card && profiles.length}
     <section class="card span-2">
       <div class="sec-head pad-h">
-        <h3>Audio profile</h3>
+        <h3>{t('Audio profile')}</h3>
         {#if profileHint(card)}<span class="faint small">{profileHint(card)}</span>{/if}
       </div>
-      <div class="list" role="radiogroup" aria-label="Audio profile">
+      <div class="list" role="radiogroup" aria-label={t('Audio profile')}>
         {#each profiles as p (p.name)}
           {@const active = p.name === card.activeProfile}
           <button class="row profile" role="radio" aria-checked={active} disabled={!!busy}
@@ -273,16 +274,16 @@
               {#if p.name !== 'off'}
                 <div class="row-sub">
                   {#if p.sources > 0}
-                    <span class="badge"><Icon name="mic" size={12} />Microphone</span>
+                    <span class="badge"><Icon name="mic" size={12} />{t('Microphone')}</span>
                   {:else}
-                    <span class="badge"><Icon name="mic-off" size={12} />No microphone</span>
+                    <span class="badge"><Icon name="mic-off" size={12} />{t('No microphone')}</span>
                   {/if}
-                  {#if profileKind(p.name) === 'a2dp'}<span class="faint">High quality</span>{/if}
-                  {#if profileKind(p.name) === 'hfp'}<span class="faint">For calls</span>{/if}
+                  {#if profileKind(p.name) === 'a2dp'}<span class="faint">{t('High quality')}</span>{/if}
+                  {#if profileKind(p.name) === 'hfp'}<span class="faint">{t('For calls')}</span>{/if}
                 </div>
               {/if}
             </div>
-            {#if active}<span class="badge ok"><Icon name="check" size={12} />Active</span>{/if}
+            {#if active}<span class="badge ok"><Icon name="check" size={12} />{t('Active')}</span>{/if}
           </button>
         {/each}
       </div>
@@ -290,86 +291,86 @@
   {/if}
 
   <section class="card">
-    <h3 class="pad-h">Settings</h3>
+    <h3 class="pad-h">{t('Settings')}</h3>
     <div class="list">
       <div class="row setting">
         <div class="row-main">
-          <div class="row-title">Trusted</div>
-          <div class="row-sub">Allowed to connect automatically without confirmation</div>
+          <div class="row-title">{t('Trusted')}</div>
+          <div class="row-sub">{t('Allowed to connect automatically without confirmation')}</div>
         </div>
-        <button class="switch" role="switch" aria-checked={d.trusted} aria-label="Trusted" disabled={!!busy || !d.paired}
+        <button class="switch" role="switch" aria-checked={d.trusted} aria-label={t('Trusted')} disabled={!!busy || !d.paired}
           onclick={() => act('', () => bt.SetTrusted(d.path, !d.trusted))}></button>
       </div>
       {#if info.wakeAllowed !== null}
         <div class="row setting">
           <div class="row-main">
-            <div class="row-title">Wake the laptop</div>
-            <div class="row-sub">Press a key on the device to resume from suspend</div>
+            <div class="row-title">{t('Wake the laptop')}</div>
+            <div class="row-sub">{t('Press a key on the device to resume from suspend')}</div>
           </div>
-          <button class="switch" role="switch" aria-checked={info.wakeAllowed} aria-label="Wake the laptop" disabled={!!busy}
+          <button class="switch" role="switch" aria-checked={info.wakeAllowed} aria-label={t('Wake the laptop')} disabled={!!busy}
             onclick={() => act('', () => bt.SetWakeAllowed(d.path, !info.wakeAllowed))}></button>
         </div>
       {/if}
       <div class="row setting">
         <div class="row-main">
-          <div class="row-title">Block</div>
-          <div class="row-sub">Disconnect and reject all connections from this device</div>
+          <div class="row-title">{t('Block')}</div>
+          <div class="row-sub">{t('Disconnect and reject all connections from this device')}</div>
         </div>
-        <button class="switch danger-switch" role="switch" aria-checked={d.blocked} aria-label="Block" disabled={!!busy}
-          onclick={() => act('', () => bt.SetBlocked(d.path, !d.blocked), d.blocked ? `${d.name} unblocked` : `${d.name} blocked`)}></button>
+        <button class="switch danger-switch" role="switch" aria-checked={d.blocked} aria-label={t('Block')} disabled={!!busy}
+          onclick={() => act('', () => bt.SetBlocked(d.path, !d.blocked), t(d.blocked ? '{name} unblocked' : '{name} blocked', { name: d.name }))}></button>
       </div>
     </div>
   </section>
 
   <section class="card">
-    <h3 class="pad-h">Information</h3>
+    <h3 class="pad-h">{t('Information')}</h3>
     <dl class="facts">
       <div>
-        <dt>Address</dt>
+        <dt>{t('Address')}</dt>
         <dd>
-          <button class="copy mono" title="Copy address" onclick={() => copy(d.address)}>{d.address}</button>
-          {#if info.addressType}<span class="faint">{info.addressType === 'random' ? 'random (BLE)' : 'public'}</span>{/if}
+          <button class="copy mono" title={t('Copy address')} onclick={() => copy(d.address)}>{d.address}</button>
+          {#if info.addressType}<span class="faint">{info.addressType === 'random' ? t('random (BLE)') : t('public')}</span>{/if}
         </dd>
       </div>
-      <div><dt>Type</dt><dd>{kind}</dd></div>
+      <div><dt>{t('Type')}</dt><dd>{kind}</dd></div>
       {#if info.class}
         <div>
-          <dt>Class</dt>
-          <dd><span class="mono">{hex(info.class, 6)}</span>{#if info.serviceClasses.length}<span class="faint">{info.serviceClasses.join(', ')}</span>{/if}</dd>
+          <dt>{t('Class')}</dt>
+          <dd><span class="mono">{hex(info.class, 6)}</span>{#if info.serviceClasses?.length}<span class="faint">{info.serviceClasses.join(', ')}</span>{/if}</dd>
         </div>
       {/if}
       <div>
-        <dt>Pairing</dt>
+        <dt>{t('Pairing')}</dt>
         <dd>
-          {#if !d.paired}Not paired
-          {:else}{info.legacyPairing ? 'Legacy (PIN)' : 'Secure Simple Pairing'}{info.bonded ? ' · key stored' : ''}{/if}
+          {#if !d.paired}{t('Not paired')}
+          {:else}{info.legacyPairing ? t('Legacy (PIN)') : 'Secure Simple Pairing'}{info.bonded ? ` · ${t('key stored')}` : ''}{/if}
         </dd>
       </div>
       {#if info.reconnectMode}
-        <div><dt>Reconnect</dt><dd>{reconnectLabel[info.reconnectMode] ?? info.reconnectMode}</dd></div>
+        <div><dt>{t('Reconnect')}</dt><dd>{reconnectLabel[info.reconnectMode] ?? info.reconnectMode}</dd></div>
       {/if}
-      {#if d.rssi !== null}<div><dt>Signal</dt><dd>{d.rssi} dBm</dd></div>{/if}
-      {#if info.txPower !== null}<div><dt>TX power</dt><dd>{info.txPower} dBm</dd></div>{/if}
-      {#if adapter}<div><dt>Adapter</dt><dd>{adapter.name} <span class="mono faint">{adapter.address}</span></dd></div>{/if}
+      {#if d.rssi !== null}<div><dt>{t('Signal')}</dt><dd>{d.rssi} dBm</dd></div>{/if}
+      {#if info.txPower !== null}<div><dt>{t('TX power')}</dt><dd>{info.txPower} dBm</dd></div>{/if}
+      {#if adapter}<div><dt>{t('Adapter')}</dt><dd>{adapter.name} <span class="mono faint">{adapter.address}</span></dd></div>{/if}
     </dl>
   </section>
 
   {#if info.deviceId || info.modalias}
     <section class="card">
-      <h3 class="pad-h">Device ID</h3>
+      <h3 class="pad-h">{t('Device ID')}</h3>
       <dl class="facts">
         {#if info.deviceId}
           {@const id = info.deviceId}
-          <div><dt>ID source</dt><dd>{id.source === 'usb' ? 'USB-IF' : 'Bluetooth SIG'}</dd></div>
+          <div><dt>{t('ID source')}</dt><dd>{id.source === 'usb' ? 'USB-IF' : 'Bluetooth SIG'}</dd></div>
           <div>
-            <dt>Vendor</dt>
+            <dt>{t('Vendor')}</dt>
             <dd><span class="mono">{id.vendorId}</span>{#if id.vendorName}<span>{id.vendorName}</span>{/if}</dd>
           </div>
           <div>
-            <dt>Product</dt>
+            <dt>{t('Product')}</dt>
             <dd><span class="mono">{id.productId}</span>{#if id.productName}<span>{id.productName}</span>{/if}</dd>
           </div>
-          <div><dt>Version</dt><dd class="mono">{id.version}</dd></div>
+          <div><dt>{t('Version')}</dt><dd class="mono">{id.version}</dd></div>
         {/if}
         <div><dt>Modalias</dt><dd class="mono">{info.modalias}</dd></div>
       </dl>
@@ -377,8 +378,7 @@
         <div class="notice small-notice">
           <Icon name="info" size={16} />
           <span>
-            This ID is reported by the device and may differ from its brand. Many keyboards report
-            Apple's vendor ID while in Mac mode so that macOS-specific keys work.
+            {t("This ID is reported by the device and may differ from its brand. Many keyboards report Apple's vendor ID while in Mac mode so that macOS-specific keys work.")}
           </span>
         </div>
       {/if}
@@ -386,8 +386,8 @@
   {/if}
 
   <section class="card">
-    <h3 class="pad-h">Profiles & services <span class="faint count">{info.profiles.length}</span></h3>
-    {#if info.profiles.length}
+    <h3 class="pad-h">{t('Profiles & services')} <span class="faint count">{(info.profiles ?? []).length}</span></h3>
+    {#if info.profiles?.length}
       <ul class="profiles">
         {#each info.profiles as p (p.uuid)}
           <li title={p.uuid}>
@@ -397,9 +397,9 @@
         {/each}
       </ul>
     {:else}
-      <div class="empty">The device has not advertised its services yet.</div>
+      <div class="empty">{t('The device has not advertised its services yet.')}</div>
     {/if}
-    {#if info.interfaces.length}
+    {#if info.interfaces?.length}
       <div class="ifaces faint">BlueZ: {info.interfaces.join(', ')}</div>
     {/if}
   </section>
@@ -407,16 +407,16 @@
   {#if d.paired}
     <section class="card pad span-2 danger-zone">
       <div class="row-main">
-        <div class="row-title">Remove pairing</div>
-        <div class="row-sub">The device must be paired again (in pairing mode) before it can be used.</div>
+        <div class="row-title">{t('Remove pairing')}</div>
+        <div class="row-sub">{t('The device must be paired again (in pairing mode) before it can be used.')}</div>
       </div>
       {#if confirmRemove}
-        <span class="muted">Are you sure?</span>
-        <button class="btn" onclick={() => (confirmRemove = false)}>Cancel</button>
-        <button class="btn danger" onclick={remove}><Icon name="trash" size={16} />Remove</button>
+        <span class="muted">{t('Are you sure?')}</span>
+        <button class="btn" onclick={() => (confirmRemove = false)}>{t('Cancel')}</button>
+        <button class="btn danger" onclick={remove}><Icon name="trash" size={16} />{t('Remove')}</button>
       {:else}
         <button class="btn danger" disabled={!!busy} onclick={() => (confirmRemove = true)}>
-          <Icon name="trash" size={16} />Remove pairing
+          <Icon name="trash" size={16} />{t('Remove pairing')}
         </button>
       {/if}
     </section>

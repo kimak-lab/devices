@@ -1,5 +1,6 @@
 <script lang="ts">
   import type * as power from '../../bindings/devices/internal/power';
+  import { locale, t } from './i18n.svelte';
 
   // The Y axis is fixed at 0–100% so that small changes do not look dramatic.
   let { points, hours }: { points: power.HistoryPoint[]; hours: number } = $props();
@@ -46,24 +47,24 @@
         t,
         label:
           step === 24 * 3600
-            ? dt.toLocaleDateString('en-GB', { weekday: 'short' })
-            : dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+            ? dt.toLocaleDateString(locale(), { weekday: 'short' })
+            : dt.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
       });
     }
     return ticks;
   });
 
-  const stateLabel: Record<string, string> = {
-    charging: 'Charging',
-    discharging: 'In use',
-    'fully-charged': 'Full',
-    empty: 'Empty',
-    'pending-charge': 'Pending',
-    'pending-discharge': 'Pending',
-  };
+  const stateLabel = $derived<Record<string, string>>({
+    charging: t('Charging'),
+    discharging: t('In use'),
+    'fully-charged': t('Full'),
+    empty: t('Empty'),
+    'pending-charge': t('Pending'),
+    'pending-discharge': t('Pending'),
+  });
 
   function fmt(t: number): string {
-    return new Date(t * 1000).toLocaleString('en-GB', {
+    return new Date(t * 1000).toLocaleString(locale(), {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
@@ -98,15 +99,19 @@
 
   const activePoint = $derived(active !== null ? visible[active] : null);
   const summary = $derived.by(() => {
-    if (!visible.length) return 'No data';
+    if (!visible.length) return t('No data');
     const vals = visible.map((p) => p.percentage);
-    return `Battery level over the last ${hours / 24} days, between ${Math.min(...vals)}% and ${Math.max(...vals)}%`;
+    return t('Battery level over the last {days} days, between {min}% and {max}%', {
+      days: hours / 24,
+      min: Math.min(...vals),
+      max: Math.max(...vals),
+    });
   });
 </script>
 
 <div class="chart" bind:clientWidth={width}>
   {#if visible.length < 2}
-    <div class="empty-chart faint">Not enough history to display yet.</div>
+    <div class="empty-chart faint">{t('Not enough history to display yet.')}</div>
   {:else}
     <!-- Focusable so that the arrow keys can move between points. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -150,11 +155,11 @@
 
 {#if visible.length}
   <button class="link" onclick={() => (showTable = !showTable)} aria-expanded={showTable}>
-    {showTable ? 'Hide table' : 'View as table'}
+    {showTable ? t('Hide table') : t('View as table')}
   </button>
   {#if showTable}
     <table>
-      <thead><tr><th>Time</th><th>Level</th><th>Status</th></tr></thead>
+      <thead><tr><th>{t('Time')}</th><th>{t('Level')}</th><th>{t('Status')}</th></tr></thead>
       <tbody>
         {#each [...visible].reverse() as p (p.time)}
           <tr><td>{fmt(p.time)}</td><td>{Math.round(p.percentage)}%</td><td>{stateLabel[p.state] ?? p.state}</td></tr>

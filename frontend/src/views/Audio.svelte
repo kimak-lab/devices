@@ -3,8 +3,10 @@
   import { profileHint, profileLabel } from '../lib/audio';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import Select from '../lib/Select.svelte';
+  import NodeVolume from '../lib/NodeVolume.svelte';
   import VolumeControl from '../lib/VolumeControl.svelte';
   import { app, run } from '../lib/store.svelte';
+  import { t, tr } from '../lib/i18n.svelte';
 
   type Kind = 'sink' | 'source';
   const svc = audio.Service;
@@ -12,13 +14,20 @@
   const st = $derived(app.audio);
   // Only cards that offer a choice of profiles, not counting "off".
   const cards = $derived(
-    (st?.cards ?? []).filter((c) => c.profiles.filter((p) => p.available && p.name !== 'off').length > 1),
+    (st?.cards ?? []).filter((c) => (c.profiles ?? []).filter((p) => p.available && p.name !== 'off').length > 1),
   );
+
+  const streams = $derived(app.streams?.streams ?? []);
+  const outputs = $derived((st?.sinks ?? []).map((n) => ({ value: n.name, label: n.description })));
+
+  function outputOf(s: audio.Stream): string {
+    return (st?.sinks ?? []).find((n) => n.index === s.sink)?.name ?? '';
+  }
 
   function makeDefault(kind: Kind, n: audio.Node) {
     run(
       () => (kind === 'sink' ? svc.SetDefaultSink(n.name) : svc.SetDefaultSource(n.name)),
-      `${n.description} is now the default ${kind === 'sink' ? 'output' : 'input'}`,
+      t(kind === 'sink' ? '{name} is now the default output' : '{name} is now the default input', { name: n.description }),
     );
   }
 
@@ -27,7 +36,7 @@
   }
 
   function setProfile(c: audio.Card, profile: string) {
-    run(() => svc.SetCardProfile(c.name, profile), 'Profile changed');
+    run(() => svc.SetCardProfile(c.name, profile), t('Profile changed'));
   }
 
   function nodeIcon(kind: Kind, n: audio.Node): IconName {
@@ -41,7 +50,7 @@
     return (n.ports ?? []).map((p) => ({
       value: p.name,
       label: p.description,
-      hint: p.available ? undefined : 'Not plugged in',
+      hint: p.available ? undefined : t('Not plugged in'),
       disabled: !p.available,
     }));
   }
@@ -54,7 +63,7 @@
   }
 
   function busLabel(bus: string): string {
-    return ({ bluetooth: 'Bluetooth', usb: 'USB', pci: 'Internal' } as Record<string, string>)[bus] ?? bus;
+    return ({ bluetooth: 'Bluetooth', usb: 'USB', pci: t('Internal') } as Record<string, string>)[bus] ?? bus;
   }
 
 </script>
@@ -65,58 +74,93 @@
       class="radio"
       role="radio"
       aria-checked={n.isDefault}
-      title={n.isDefault ? 'Default device' : 'Set as default device'}
+      title={n.isDefault ? t('Default device') : t('Set as default device')}
       onclick={() => !n.isDefault && makeDefault(kind, n)}
     ></button>
     <div class="row-icon" class:on={n.isDefault}><Icon name={nodeIcon(kind, n)} /></div>
     <div class="row-main">
       <div class="row-title">{n.description}</div>
       <div class="row-sub">
-        {#if n.isDefault}<span class="badge accent">Default</span>{/if}
+        {#if n.isDefault}<span class="badge accent">{t('Default')}</span>{/if}
         {#if n.bus}<span>{busLabel(n.bus)}</span>{/if}
-        {#if n.state === 'running'}<span class="badge ok">Active</span>{/if}
-        {#if n.ports.length > 1}
+        {#if n.state === 'running'}<span class="badge ok">{t('Active')}</span>{/if}
+        {#if (n.ports ?? []).length > 1}
           <Select
             small
-            label="Port"
+            label={t('Port')}
             value={n.activePort}
             options={portOptions(n)}
             onchange={(port) => setPort(kind, n, port)}
           />
         {/if}
       </div>
-      <VolumeControl {kind} node={n} />
+      <NodeVolume {kind} node={n} />
     </div>
   </div>
 {/snippet}
 
 {#if !st}
-  <div class="empty">Loading…</div>
+  <div class="empty">{t('Loading…')}</div>
 {:else if !st.available}
-  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{tr(st.error)}</div>
 {:else}
-  {#if st.error}<div class="notice glass danger" style="margin-bottom: 14px"><Icon name="alert" />{st.error}</div>{/if}
+  {#if st.error}<div class="notice glass danger" style="margin-bottom: 14px"><Icon name="alert" />{tr(st.error)}</div>{/if}
 
-  <div class="section-title">Output</div>
-  <div class="card list" role="radiogroup" aria-label="Output">
+  <div class="section-title">{t('Output')}</div>
+  <div class="card list" role="radiogroup" aria-label={t('Output')}>
     {#each st.sinks as n (n.name)}
       {@render nodeRow('sink', n)}
     {:else}
-      <div class="empty">No audio outputs.</div>
+      <div class="empty">{t('No audio outputs.')}</div>
     {/each}
   </div>
 
-  <div class="section-title">Input</div>
-  <div class="card list" role="radiogroup" aria-label="Input">
+  <div class="section-title">{t('Input')}</div>
+  <div class="card list" role="radiogroup" aria-label={t('Input')}>
     {#each st.sources as n (n.name)}
       {@render nodeRow('source', n)}
     {:else}
-      <div class="empty">No audio inputs (microphones).</div>
+      <div class="empty">{t('No audio inputs (microphones).')}</div>
+    {/each}
+  </div>
+
+  <div class="section-title">{t('Apps')}</div>
+  <div class="card list">
+    {#if app.streams?.error}<div class="empty">{tr(app.streams.error)}</div>{/if}
+    {#each streams as s (s.index)}
+      <div class="row node">
+        <div class="row-icon" class:on={!s.paused}><Icon name="volume" /></div>
+        <div class="row-main">
+          <div class="row-title">{tr(s.app)}</div>
+          <div class="row-sub">
+            {#if s.paused}<span class="badge">{t('Paused')}</span>{/if}
+            {#if s.title}<span>{s.title}</span>{/if}
+            {#if outputs.length > 1}
+              <Select
+                small
+                label={t('Output of {name}', { name: tr(s.app) })}
+                value={outputOf(s)}
+                options={outputs}
+                onchange={(sink) => run(() => svc.MoveStream(s.index, sink))}
+              />
+            {/if}
+          </div>
+          <VolumeControl
+            volume={s.volume}
+            mute={s.mute}
+            label={tr(s.app)}
+            onvolume={(v) => svc.SetStreamVolume(s.index, v)}
+            onmute={(m) => svc.SetStreamMute(s.index, m)}
+          />
+        </div>
+      </div>
+    {:else}
+      {#if !app.streams?.error}<div class="empty">{t('No app is playing sound.')}</div>{/if}
     {/each}
   </div>
 
   {#if cards.length}
-    <div class="section-title">Device profiles</div>
+    <div class="section-title">{t('Device profiles')}</div>
     <div class="card list">
       {#each cards as c (c.name)}
         <div class="row">
@@ -129,7 +173,7 @@
             </div>
           </div>
           <Select
-            label="Profile"
+            label={t('Profile')}
             value={c.activeProfile}
             options={profileOptions(c)}
             onchange={(profile) => setProfile(c, profile)}

@@ -5,6 +5,7 @@
   import WifiPasswordDialog from '../lib/WifiPasswordDialog.svelte';
   import { signal, speed, status } from '../lib/network';
   import { app, run } from '../lib/store.svelte';
+  import { t, tr } from '../lib/i18n.svelte';
 
   const net = network.Service;
   const SCAN_TIMEOUT = 15_000;
@@ -64,18 +65,18 @@
       prompt = { devicePath: d.path, target: n };
       return;
     }
-    act(d, 'Connecting…', () => net.Connect(d.path, n.apPath, ''), `Connected to ${n.ssid}`);
+    act(d, t('Connecting…'), () => net.Connect(d.path, n.apPath, ''), t('Connected to {name}', { name: n.ssid }));
   }
 
   // Stops a connection in progress, whether this app or NetworkManager started it.
   function stop(d: network.Device) {
     if (busy[d.path]) run(() => net.CancelConnect(d.path));
-    else act(d, 'Disconnecting…', () => net.Disconnect(d.path));
+    else act(d, t('Disconnecting…'), () => net.Disconnect(d.path));
   }
 
   async function forget(d: network.Device, n: network.Network) {
     confirmForget = null;
-    await act(d, 'Forgetting…', () => net.Forget(n.apPath), `${n.ssid} forgotten`);
+    await act(d, t('Forgetting…'), () => net.Forget(n.apPath), t('{name} forgotten', { name: n.ssid }));
   }
 
   async function toggleWifi() {
@@ -85,14 +86,14 @@
     radioBusy = false;
   }
 
-  const securityLabel: Record<string, string> = {
-    open: 'Open',
-    owe: 'Open, encrypted',
+  const securityLabel = $derived<Record<string, string>>({
+    open: t('Open'),
+    owe: t('Open, encrypted'),
     wep: 'WEP',
     'wpa-psk': 'WPA',
     sae: 'WPA3',
-    enterprise: 'Enterprise',
-  };
+    enterprise: t('Enterprise'),
+  });
 
   // New WEP and Enterprise networks need settings that this app does not ask for.
   const canJoin = (n: network.Network) => n.saved || (n.security !== 'wep' && n.security !== 'enterprise');
@@ -105,16 +106,16 @@
 </script>
 
 {#snippet forgetConfirm(d: network.Device, n: network.Network)}
-  <span class="muted">Forget network?</span>
-  <button class="btn" onclick={() => (confirmForget = null)}>Cancel</button>
-  <button class="btn danger" onclick={() => forget(d, n)}>Forget</button>
+  <span class="muted">{t('Forget network?')}</span>
+  <button class="btn" onclick={() => (confirmForget = null)}>{t('Cancel')}</button>
+  <button class="btn danger" onclick={() => forget(d, n)}>{t('Forget')}</button>
 {/snippet}
 
 {#snippet forgetButton(d: network.Device, n: network.Network)}
   <button
     class="btn ghost icon-only"
-    title="Forget network"
-    aria-label="Forget {n.ssid}"
+    title={t('Forget network')}
+    aria-label={t('Forget {name}', { name: n.ssid })}
     disabled={!!busy[d.path]}
     onclick={() => (confirmForget = keyOf(d, n))}
   >
@@ -156,18 +157,18 @@
             {@render forgetButton(d, active)}
           {/if}
           {#if d.state === 'connecting'}
-            <button class="btn" onclick={() => stop(d)}>Cancel</button>
+            <button class="btn" onclick={() => stop(d)}>{t('Cancel')}</button>
           {:else if connected}
             <button class="btn" disabled={!!busy[d.path]} onclick={() => stop(d)}>
-              <Icon name="unlink" size={16} />Disconnect
+              <Icon name="unlink" size={16} />{t('Disconnect')}
             </button>
           {:else if d.kind === 'ethernet' && d.state === 'disconnected'}
             <button
               class="btn primary"
               disabled={!!busy[d.path]}
-              onclick={() => act(d, 'Connecting…', () => net.ActivateDevice(d.path))}
+              onclick={() => act(d, t('Connecting…'), () => net.ActivateDevice(d.path))}
             >
-              <Icon name="link" size={16} />Connect
+              <Icon name="link" size={16} />{t('Connect')}
             </button>
           {/if}
         {/if}
@@ -178,13 +179,13 @@
       <dl class="facts details">
         {#if d.ipv4?.length}<div><dt>IPv4</dt><dd class="mono">{d.ipv4.join(', ')}</dd></div>{/if}
         {#if d.ipv6?.length}<div><dt>IPv6</dt><dd class="mono">{d.ipv6.join(', ')}</dd></div>{/if}
-        {#if d.gateway}<div><dt>Gateway</dt><dd class="mono">{d.gateway}</dd></div>{/if}
+        {#if d.gateway}<div><dt>{t('Gateway')}</dt><dd class="mono">{d.gateway}</dd></div>{/if}
         {#if d.dns?.length}<div><dt>DNS</dt><dd class="mono">{d.dns.join(', ')}</dd></div>{/if}
-        {#if d.hwAddress}<div><dt>MAC address</dt><dd class="mono">{d.hwAddress}</dd></div>{/if}
-        {#if d.speedMbps}<div><dt>Link speed</dt><dd>{speed(d.speedMbps)}</dd></div>{/if}
-        {#if d.connectionName}<div><dt>Profile</dt><dd>{d.connectionName}</dd></div>{/if}
-        <div><dt>Interface</dt><dd class="mono">{d.interface}</dd></div>
-        {#if d.driver}<div><dt>Driver</dt><dd class="mono">{d.driver}</dd></div>{/if}
+        {#if d.hwAddress}<div><dt>{t('MAC address')}</dt><dd class="mono">{d.hwAddress}</dd></div>{/if}
+        {#if d.speedMbps}<div><dt>{t('Link speed')}</dt><dd>{speed(d.speedMbps)}</dd></div>{/if}
+        {#if d.connectionName}<div><dt>{t('Profile')}</dt><dd>{d.connectionName}</dd></div>{/if}
+        <div><dt>{t('Interface')}</dt><dd class="mono">{d.interface}</dd></div>
+        {#if d.driver}<div><dt>{t('Driver')}</dt><dd class="mono">{d.driver}</dd></div>{/if}
       </dl>
     {/if}
   </div>
@@ -201,7 +202,7 @@
         </span>
         <span class="faint">{signal(n.strength)} ({n.strength}%)</span>
         <span class="faint">{band(n.frequency)}</span>
-        {#if !canJoin(n)}<span class="faint">Set up in system settings first</span>{/if}
+        {#if !canJoin(n)}<span class="faint">{t('Set up in system settings first')}</span>{/if}
       </div>
     </div>
     <div class="row-actions">
@@ -212,7 +213,7 @@
           {@render forgetButton(d, n)}
         {/if}
         <button class="btn primary" disabled={!!busy[d.path] || !canJoin(n)} onclick={() => connect(d, n)}>
-          Connect
+          {t('Connect')}
         </button>
       {/if}
     </div>
@@ -220,11 +221,11 @@
 {/snippet}
 
 {#if !st}
-  <div class="empty">Loading…</div>
+  <div class="empty">{t('Loading…')}</div>
 {:else if !st.available}
-  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{tr(st.error)}</div>
 {:else if !devices.length}
-  <div class="notice glass"><Icon name="info" />No Ethernet or Wi-Fi adapter detected.</div>
+  <div class="notice glass"><Icon name="info" />{t('No Ethernet or Wi-Fi adapter detected.')}</div>
 {:else}
   {#if wifi.length}
     <div class="card radio">
@@ -232,14 +233,14 @@
         <div class="row-icon" class:on={wifiOn}><Icon name="wifi" /></div>
         <div class="row-main">
           <div class="row-title">Wi-Fi</div>
-          <div class="row-sub">{wifiOn ? 'Wi-Fi is on' : 'Wi-Fi is off'}</div>
+          <div class="row-sub">{wifiOn ? t('Wi-Fi is on') : t('Wi-Fi is off')}</div>
         </div>
         <div class="row-actions">
           <button class="btn" disabled={!wifiOn || anyScanning} onclick={() => wifi.forEach(scan)}>
             {#if anyScanning}
-              <Icon name="loader" size={16} class="spin" />Scanning…
+              <Icon name="loader" size={16} class="spin" />{t('Scanning…')}
             {:else}
-              <Icon name="search" size={16} />Scan for networks
+              <Icon name="search" size={16} />{t('Scan for networks')}
             {/if}
           </button>
           <button
@@ -255,9 +256,9 @@
     </div>
 
     {#if !st.wifiHardwareEnabled}
-      <div class="notice glass gap"><Icon name="power" />Wi-Fi is blocked by a hardware switch or key on this laptop.</div>
+      <div class="notice glass gap"><Icon name="power" />{t('Wi-Fi is blocked by a hardware switch or key on this laptop.')}</div>
     {:else if !st.wifiEnabled}
-      <div class="notice glass gap"><Icon name="power" />Turn on Wi-Fi to see networks.</div>
+      <div class="notice glass gap"><Icon name="power" />{t('Turn on Wi-Fi to see networks.')}</div>
     {/if}
   {/if}
 
@@ -268,12 +269,12 @@
       {@const available = others.filter((n) => !n.saved)}
 
       <div class="section-title">
-        {d.state === 'connected' ? 'Connected' : 'Adapter'}{wifi.length > 1 ? ` · ${d.interface}` : ''}
+        {d.state === 'connected' ? t('Connected') : t('Adapter')}{wifi.length > 1 ? ` · ${d.interface}` : ''}
       </div>
       <div class="card list">{@render adapterRow(d)}</div>
 
       {#if saved.length}
-        <div class="section-title">Saved</div>
+        <div class="section-title">{t('Saved')}</div>
         <div class="card list">
           {#each saved as n (keyOf(d, n))}
             {@render networkRow(d, n)}
@@ -282,14 +283,14 @@
       {/if}
 
       <div class="section-title">
-        Available
+        {t('Available')}
         {#if isScanning(d)}<Icon name="loader" size={13} class="spin" />{/if}
       </div>
       <div class="card list">
         {#each available as n (keyOf(d, n))}
           {@render networkRow(d, n)}
         {:else}
-          <div class="empty">{isScanning(d) ? 'Searching for networks…' : 'No other networks found.'}</div>
+          <div class="empty">{isScanning(d) ? t('Searching for networks…') : t('No other networks found.')}</div>
         {/each}
       </div>
     {/each}

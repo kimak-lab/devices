@@ -72,3 +72,40 @@ export interface State {
     "sources": Node[] | null;
     "cards": Card[] | null;
 }
+
+/**
+ * Stream is the sound that an app plays.
+ */
+export interface Stream {
+    "index": number;
+
+    /**
+     * App is the name of the app, and Title what it plays, if known.
+     */
+    "app": string;
+    "title": string;
+    "mute": boolean;
+
+    /**
+     * Percent, as in Node.
+     */
+    "volume": number;
+
+    /**
+     * Paused reports whether the app has stopped the stream for now.
+     */
+    "paused": boolean;
+
+    /**
+     * Sink is the Index of the output it plays on.
+     */
+    "sink": number;
+}
+
+/**
+ * StreamState is a snapshot of the streams of all apps.
+ */
+export interface StreamState {
+    "error": string;
+    "streams": Stream[] | null;
+}

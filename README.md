@@ -51,10 +51,18 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 **Audio**
 - Choose the default output and input
 - Set volume, mute, and port per device
+- Set the volume of each app that plays sound, and choose its output
 - Switch card profiles, such as A2DP (high quality) and HFP (with microphone)
+
+**System tray**
+- Connect paired Bluetooth devices and switch the audio output from the tray menu
+- Get a notification when the battery of a mouse, headset, or other device is low
+- Closing the window keeps the app in the tray; choose **Quit** in its menu to stop it
 
 **Settings**
 - Open the app at login
+- Choose whether closing the window quits the app, and when a battery counts as low
+- Use the app in English or Indonesian, and follow the language of the system or choose one
 - Follow the system theme, or always use the light or dark one
 - Check for updates, and choose whether they download automatically
 
@@ -93,7 +101,7 @@ Not supported yet. Bluetooth, network, battery, USB, and audio are all read from
 
 ### Updates
 
-A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its checksum, and installs it when you quit or choose **Restart now**.
+A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its signature, and installs it when you quit or choose **Restart now**. Closing the window does not quit the app while it runs in the tray, so the tray menu offers the restart too.
 
 To choose when to download, turn off **Automatic updates** in **Settings**. The app still checks and tells you about new versions, but it downloads one only when you choose **Download**. **Check now** looks for a new version right away.
 
@@ -152,6 +160,7 @@ If one of these is missing, the rest of the app keeps working.
 | Network | NetworkManager |
 | Battery | `upower` |
 | USB | Nothing extra; `usb.ids` (from `usbutils` or `hwdata`) improves device names |
+| System tray | A desktop that shows tray icons; GNOME needs the AppIndicator extension, which Ubuntu includes. Without a tray, closing the window quits the app |
 | Audio | `pactl` with JSON output (PulseAudio tools 16 or later), and PipeWire or PulseAudio |
 
 ## Development
@@ -178,22 +187,42 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 
 ```
 main.go                 service and event registration, main window
-internal/               one package per service, plus debounce, hwids, settings, and update
+desktop.go              tray, notifications, and single instance
+internal/               one package per service, plus alerts, debounce, hwids, i18n, settings, tray, and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
 frontend/bindings/      generated TypeScript bindings (do not edit)
 build/                  build tasks and packaging for each platform
 install.sh              installs the latest release for the current user
 scripts/set-version.sh  writes the release version into version.go and package metadata
+scripts/release-notes.sh prints the section of a version in CHANGELOG.md
 ```
 
 `wails3 dev` and `wails3 build` regenerate the bindings. To do it by hand, run `wails3 task common:generate:bindings`.
 
+### Translations
+
+English is written in the code. In the frontend, wrap text in `t('…')` and add its translation to `frontend/src/lib/locales/id.ts`; `npm run check` fails if it is missing. Messages of the Go services, the tray menu, and notifications are translated in `internal/i18n/id.json`, which a test compares with the source code.
+
 ### Releasing
+
+Describe changes that users notice under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). Before you tag a version, rename that heading to the version and date, such as `## 1.2.3 - 2026-12-31`, and add a new, empty `## Unreleased` above it. CI puts the section at the top of the release notes, and fails if a version has none. Prereleases without their own section use **Unreleased**.
 
 Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, and Arch Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
 
-Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, and `SHA256SUMS`, so keep those names.
+Both rely on the release files `devices-linux-<arch>.tar.gz`, `devices.png`, `SHA256SUMS`, and `SHA256SUMS.sig`, so keep those names.
+
+#### Signing
+
+Automatic updates only install a release that is signed by a key listed in `internal/update/release.pub`. CI signs releases with the `RELEASE_KEY` secret of the `release` environment, and fails if the key is not listed. To set it up:
+
+```bash
+openssl genpkey -algorithm ed25519 -out release.pem
+openssl pkey -in release.pem -pubout >> internal/update/release.pub
+gh secret set RELEASE_KEY --env release < release.pem
+```
+
+In the repository settings, limit the `release` environment to `v*` tags and require a reviewer. Keep an offline copy of `release.pem`, and never commit it: installed copies cannot update themselves to a release signed with an unknown key. To replace the key, first publish a release that lists both keys.
 
 ## Contributing
 
@@ -211,7 +240,7 @@ go test -race . ./internal/...
 (cd frontend && npm run check)
 ```
 
-`npm run check` currently reports known errors about values that may be `null`, so CI does not block on it. Please don't add new ones; fixes are a good first contribution. The project has no automated tests yet, so those are welcome too.
+CI runs the same checks on every pull request.
 
 ## Acknowledgements
 

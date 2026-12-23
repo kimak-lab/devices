@@ -11,5 +11,7 @@ export type {
     Node,
     Port,
     Profile,
-    State
+    State,
+    Stream,
+    StreamState
 } from "./models.js";

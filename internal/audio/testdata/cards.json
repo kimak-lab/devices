@@ -1,0 +1,8 @@
+[
+  {"index": 47, "name": "bluez_card.00_00_5E_00_53_01", "active_profile": "a2dp-sink",
+   "profiles": {
+     "off": {"description": "Off", "sinks": 0, "sources": 0, "priority": 0, "available": true},
+     "headset-head-unit": {"description": "Headset Head Unit (HSP/HFP)", "sinks": 1, "sources": 1, "priority": 10, "available": true},
+     "a2dp-sink": {"description": "High Fidelity Playback (A2DP Sink)", "sinks": 1, "sources": 0, "priority": 40, "available": true}},
+   "properties": {"device.description": "Headphones", "device.bus": "bluetooth", "api.bluez5.address": "00:00:5E:00:53:01"}}
+]

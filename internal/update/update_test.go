@@ -5,8 +5,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -46,23 +49,63 @@ func archive(t *testing.T) []byte {
 	return buf.Bytes()
 }
 
-// serveRelease fakes the GitHub API with a v1.1.0 release.
+// serveRelease fakes the GitHub API with a signed v1.1.0 release.
 func serveRelease(t *testing.T, sums func(name string, data []byte) string) {
+	t.Helper()
+	key := trustNewKey(t)
+	serveSigned(t, sums, func(sums string) []byte { return sign(key, "v1.1.0", sums) })
+}
+
+// trustNewKey makes a new key the only one that may sign releases.
+func trustNewKey(t *testing.T) ed25519.PrivateKey {
+	t.Helper()
+	pub, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := releaseKeys
+	t.Cleanup(func() { releaseKeys = old })
+	releaseKeys = encodeKey(t, pub)
+	return key
+}
+
+func encodeKey(t *testing.T, pub ed25519.PublicKey) []byte {
+	t.Helper()
+	der, err := x509.MarshalPKIXPublicKey(pub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: der})
+}
+
+func sign(key ed25519.PrivateKey, tag, sums string) []byte {
+	return ed25519.Sign(key, []byte("devices "+tag+"\n"+sums))
+}
+
+// serveSigned is like serveRelease, with a custom signature. The release has none
+// if signature returns nil.
+func serveSigned(t *testing.T, sums func(name string, data []byte) string, signature func(sums string) []byte) {
 	t.Helper()
 	name := fmt.Sprintf("devices-%s-%s.tar.gz", runtime.GOOS, runtime.GOARCH)
 	data := archive(t)
 	mux := http.NewServeMux()
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
+	assets := []map[string]any{
+		{"name": fmt.Sprintf("devices-%s-%s.deb", runtime.GOOS, runtime.GOARCH), "url": srv.URL + "/deb"},
+		{"name": name, "url": srv.URL + "/tar", "size": len(data)},
+		{"name": "SHA256SUMS", "url": srv.URL + "/sums"},
+	}
+	sig := signature(sums(name, data))
+	if sig != nil {
+		assets = append(assets, map[string]any{"name": "SHA256SUMS.sig", "url": srv.URL + "/sig"})
+	}
+	mux.HandleFunc("/sig", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(sig) })
 	mux.HandleFunc("/repos/"+repository+"/releases/latest", func(w http.ResponseWriter, _ *http.Request) {
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"tag_name": "v1.1.0",
 			"html_url": "https://example.com/v1.1.0",
-			"assets": []map[string]any{
-				{"name": fmt.Sprintf("devices-%s-%s.deb", runtime.GOOS, runtime.GOARCH), "url": srv.URL + "/deb"},
-				{"name": name, "url": srv.URL + "/tar", "size": len(data)},
-				{"name": "SHA256SUMS", "url": srv.URL + "/sums"},
-			},
+			"assets":   assets,
 		})
 	})
 	mux.HandleFunc("/tar", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(data) })
@@ -186,6 +229,68 @@ func TestRejectsBadChecksums(t *testing.T) {
 				t.Fatalf("state = %+v, want idle and not ready", st)
 			}
 		})
+	}
+}
+
+// checkRejected verifies that the release is announced, but not installed.
+func checkRejected(t *testing.T) {
+	t.Helper()
+	s, _ := newService(t, "1.0.0")
+	if err := s.Check(); err != errDownload {
+		t.Errorf("err = %v, want %v", err, errDownload)
+	}
+	if st := s.GetState(); st.Version != "1.1.0" || st.Ready || st.Busy != "" {
+		t.Errorf("state = %+v, want 1.1.0, idle, and not ready", st)
+	}
+	if p := s.updater.DownloadedPath(); p != "" {
+		t.Errorf("downloaded %s", p)
+	}
+}
+
+func TestRejectsBadSignatures(t *testing.T) {
+	_, stranger, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, signature := range map[string]func(key ed25519.PrivateKey, sums string) []byte{
+		"unsigned":      func(ed25519.PrivateKey, string) []byte { return nil },
+		"empty":         func(ed25519.PrivateKey, string) []byte { return []byte{} },
+		"other key":     func(_ ed25519.PrivateKey, sums string) []byte { return sign(stranger, "v1.1.0", sums) },
+		"other release": func(key ed25519.PrivateKey, sums string) []byte { return sign(key, "v1.0.0", sums) },
+		"other content": func(key ed25519.PrivateKey, sums string) []byte { return sign(key, "v1.1.0", sums+"x") },
+	} {
+		t.Run(name, func(t *testing.T) {
+			key := trustNewKey(t)
+			serveSigned(t, goodSums, func(sums string) []byte { return signature(key, sums) })
+			checkRejected(t)
+		})
+	}
+}
+
+// A build without keys must not accept anything.
+func TestRejectsWithoutKeys(t *testing.T) {
+	serveRelease(t, goodSums)
+	releaseKeys = []byte("no keys yet")
+	checkRejected(t)
+}
+
+func TestAcceptsAnyListedKey(t *testing.T) {
+	old := trustNewKey(t)
+	retired := releaseKeys
+	current := trustNewKey(t)
+	releaseKeys = append(append([]byte("Comment\n"), retired...), releaseKeys...)
+	for name, key := range map[string]ed25519.PrivateKey{"first": old, "second": current} {
+		serveSigned(t, goodSums, func(sums string) []byte { return sign(key, "v1.1.0", sums) })
+		s, _ := newService(t, "1.0.0")
+		if err := s.Check(); err != nil || !s.GetState().Ready {
+			t.Errorf("%s key: err = %v, state = %+v", name, err, s.GetState())
+		}
+	}
+}
+
+func TestReleaseKeysAreValid(t *testing.T) {
+	if _, err := parseKeys(releaseKeys); err != nil {
+		t.Error(err)
 	}
 }
 

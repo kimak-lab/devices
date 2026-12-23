@@ -1,4 +1,5 @@
 import * as network from '../../bindings/devices/internal/network';
+import { page } from './visible.svelte';
 
 const INTERVAL = 1000;
 
@@ -6,12 +7,13 @@ const INTERVAL = 1000;
 export type Rate = { down: number; up: number };
 
 // Measures the current speed of each adapter, by interface name, for as long as
-// the calling component is mounted. An adapter has no rate until its second
-// sample.
+// the calling component is mounted and the window is on screen. An adapter has
+// no rate until its second sample.
 export function watchTraffic() {
   let rates = $state.raw<Record<string, Rate>>({});
 
   $effect(() => {
+    if (!page.visible) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     let last = new Map<string, network.Traffic>();

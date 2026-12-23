@@ -1,4 +1,6 @@
 import * as performance from '../../bindings/devices/internal/performance';
+import { t } from './i18n.svelte';
+import { page } from './visible.svelte';
 
 const INTERVAL = 1000;
 // How far back the charts go.
@@ -13,9 +15,11 @@ let history = $state.raw<{ time: number; sample: performance.Sample }[]>([]);
 let lastTime = 0;
 
 // Measures CPU, memory, and graphics usage for as long as the calling component
-// is mounted. Pauses in between leave a gap in the history.
+// is mounted and the window is on screen. Pauses in between leave a gap in the
+// history.
 export function watchPerformance() {
   $effect(() => {
+    if (!page.visible) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 
@@ -76,6 +80,6 @@ export function bytes(b: number): string {
 // "1.8 of 2.1 GB", or an empty string if either value is missing.
 export function usedOf(used: number | null | undefined, total: number | null | undefined): string {
   if (!known(used) || !known(total)) return '';
-  const [u, t] = [bytes(used), bytes(total)];
-  return u.slice(-2) === t.slice(-2) ? `${u.slice(0, -3)} of ${t}` : `${u} of ${t}`;
+  const [u, all] = [bytes(used), bytes(total)];
+  return t('{used} of {total}', { used: u.slice(-2) === all.slice(-2) ? u.slice(0, -3) : u, total: all });
 }

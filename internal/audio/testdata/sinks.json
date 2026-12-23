@@ -1,0 +1,12 @@
+[
+  {"index": 58, "state": "SUSPENDED", "name": "alsa_output.pci.analog-stereo", "description": "Built-in Audio", "mute": false,
+   "volume": {"front-left": {"value": 34080, "value_percent": "52%", "db": "-17.04 dB"}, "front-right": {"value": 39322, "value_percent": "60%", "db": "-13.31 dB"}},
+   "active_port": "analog-output-speaker",
+   "ports": [
+     {"name": "analog-output-speaker", "description": "Speakers", "type": "Speaker", "priority": 10000, "availability": "availability unknown"},
+     {"name": "analog-output-headphones", "description": "Headphones", "type": "Headphones", "priority": 9900, "availability": "not available"}],
+   "properties": {"device.icon_name": "audio-card-analog", "device.bus": "pci", "device.class": "sound", "device.name": "alsa_card.pci"}},
+  {"index": 90, "state": "RUNNING", "name": "bluez_output.00_00_5E_00_53_01.1", "description": "", "mute": true,
+   "volume": {}, "active_port": null, "ports": [],
+   "properties": {"device.bus": "bluetooth", "device.name": "bluez_card.00_00_5E_00_53_01"}}
+]

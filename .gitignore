@@ -11,3 +11,6 @@ build/linux/devices.desktop
 build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
 build/ios/xcode
 *.syso
+
+# Private key untuk menandatangani rilis.
+*.pem

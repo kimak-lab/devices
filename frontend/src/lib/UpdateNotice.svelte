@@ -3,24 +3,25 @@
   import * as updates from '../../bindings/devices/internal/update';
   import { run } from './store.svelte';
   import { restart, restartToUpdate } from './update.svelte';
+  import { t } from './i18n.svelte';
 
   let { update }: { update: updates.State } = $props();
 </script>
 
 <div class="update" role="status">
-  <div class="title">Version {update.version} {update.ready ? 'is ready' : 'is available'}</div>
+  <div class="title">{t(update.ready ? 'Version {version} is ready' : 'Version {version} is available', { version: update.version })}</div>
   {#if update.ready}
-    <p>It will be installed when you quit.</p>
+    <p>{t('It will be installed when you quit.')}</p>
     <button class="btn primary" disabled={restart.busy} onclick={restartToUpdate}>
-      {restart.busy ? 'Restarting…' : 'Restart now'}
+      {restart.busy ? t('Restarting…') : t('Restart now')}
     </button>
   {:else if update.selfManaged}
     <button class="btn primary" disabled={!!update.busy} onclick={() => run(() => updates.Service.Download())}>
-      {update.busy === 'downloading' ? 'Downloading…' : 'Download'}
+      {update.busy === 'downloading' ? t('Downloading…') : t('Download')}
     </button>
   {:else}
-    <p>Install it the same way you installed this version.</p>
-    <button class="btn" onclick={() => run(() => Browser.OpenURL(update.url))}>View release</button>
+    <p>{t('Install it the same way you installed this version.')}</p>
+    <button class="btn" onclick={() => run(() => Browser.OpenURL(update.url))}>{t('View release')}</button>
   {/if}
 </div>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { batteryLevel } from './bt';
+  import { t } from './i18n.svelte';
 
   let { value, height = 8 }: { value: number; height?: number } = $props();
 </script>
@@ -11,7 +12,7 @@
   aria-valuenow={value}
   aria-valuemin={0}
   aria-valuemax={100}
-  aria-label="Battery level"
+  aria-label={t('Battery level')}
 >
   <div class="fill {batteryLevel(value)}" style="width: {value}%"></div>
 </div>

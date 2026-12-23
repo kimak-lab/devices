@@ -22,6 +22,20 @@ export function GetState(): $CancellablePromise<$models.State> {
 }
 
 /**
+ * GetStreams returns the sound that apps are playing.
+ */
+export function GetStreams(): $CancellablePromise<$models.StreamState> {
+    return $Call.ByID(2771590163);
+}
+
+/**
+ * MoveStream plays a stream on the output with the given name.
+ */
+export function MoveStream(index: number, sink: string): $CancellablePromise<void> {
+    return $Call.ByID(2117155299, index, sink);
+}
+
+/**
  * SetCardProfile switches the card's profile, e.g. from A2DP (high quality) to
  * HFP (with microphone).
  */
@@ -59,4 +73,12 @@ export function SetSourcePort(name: string, port: string): $CancellablePromise<v
 
 export function SetSourceVolume(name: string, percent: number): $CancellablePromise<void> {
     return $Call.ByID(1714373013, name, percent);
+}
+
+export function SetStreamMute(index: number, mute: boolean): $CancellablePromise<void> {
+    return $Call.ByID(861812455, index, mute);
+}
+
+export function SetStreamVolume(index: number, percent: number): $CancellablePromise<void> {
+    return $Call.ByID(1633383624, index, percent);
 }

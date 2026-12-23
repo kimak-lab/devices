@@ -2,6 +2,7 @@
   // The last minute of one percentage. Time runs to the right, up to the newest
   // point.
   import { WINDOW, type Point } from './performance.svelte';
+  import { t } from './i18n.svelte';
 
   let {
     points,
@@ -71,15 +72,17 @@
 
   const ago = (time: number) => {
     const s = Math.round((end - time) / 1000);
-    return s ? `${s} s ago` : 'now';
+    return s ? t('{n} s ago', { n: s }) : t('now');
   };
 
   const summary = $derived.by(() => {
-    if (!known.length) return `${label}: no measurements yet`;
+    if (!known.length) return t('{label}: no measurements yet', { label });
     const values = known.map((k) => k.value);
     const average = values.reduce((a, b) => a + b, 0) / values.length;
-    const now = latest ? `${Math.round(latest.value)}% now, ` : '';
-    return `${label}, last minute: ${now}average ${Math.round(average)}%, peak ${Math.round(Math.max(...values))}%`;
+    const shown = { label, average: Math.round(average), peak: Math.round(Math.max(...values)) };
+    return latest
+      ? t('{label}, last minute: {now}% now, average {average}%, peak {peak}%', { ...shown, now: Math.round(latest.value) })
+      : t('{label}, last minute: average {average}%, peak {peak}%', shown);
   });
 </script>
 
@@ -100,8 +103,8 @@
         {#if !compact}<text x={width} y={y(tick) + 4} text-anchor="end">{tick}%</text>{/if}
       {/each}
       {#if !compact}
-        <text x={PAD} y={height - 5}>60 s ago</text>
-        <text x={PAD + plotWidth} y={height - 5} text-anchor="end">Now</text>
+        <text x={PAD} y={height - 5}>{t('{n} s ago', { n: 60 })}</text>
+        <text x={PAD + plotWidth} y={height - 5} text-anchor="end">{t('Now')}</text>
       {/if}
 
       {#each segments as s, i (i)}

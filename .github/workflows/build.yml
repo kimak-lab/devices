@@ -1,10 +1,13 @@
 name: Build
 
 on:
+  pull_request:
   push:
+    branches: [main]
     tags: ["v*"]
-  # Untuk uji coba build, dan untuk mengisi cache: tag hanya bisa memakai cache
-  # dari main, jadi jalankan manual di main setelah go.sum atau Wails berubah.
+  # Untuk uji coba build, dan untuk mengisi cache build: tag hanya bisa memakai
+  # cache dari main, jadi jalankan manual di main setelah go.sum atau Wails
+  # berubah.
   workflow_dispatch:
 
 permissions:
@@ -32,6 +35,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Gagal di awal, sebelum build, jika versi ini belum ada di CHANGELOG.md.
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        run: ./scripts/release-notes.sh "$GITHUB_REF_NAME"
       - uses: actions/setup-go@v7
         id: go
         with:
@@ -66,15 +73,14 @@ jobs:
         run: go vet . ./internal/...
       - name: go test
         run: go test -race . ./internal/...
-      # Belum memblokir: masih ada error tipe lama (nilai yang bisa null).
-      # Hapus continue-on-error setelah semuanya diperbaiki.
       - name: svelte-check
-        continue-on-error: true
         working-directory: frontend
         run: npm run check
 
   build:
     name: ${{ matrix.name }}
+    # PR dan push ke main cukup menjalankan check.
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
@@ -165,20 +171,32 @@ jobs:
     needs: [check, build]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Menyimpan RELEASE_KEY, dan menunggu persetujuan sebelum menandatangani.
+    environment: release
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           path: release
           merge-multiple: true
+      - name: Checksums
+        run: (cd release && sha256sum -- * > SHA256SUMS)
+      - name: Sign
+        env:
+          RELEASE_KEY: ${{ secrets.RELEASE_KEY }}
+        run: ./scripts/sign-release.sh "$GITHUB_REF_NAME" release
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          (cd release && sha256sum -- * > SHA256SUMS)
-          flags=(--verify-tag --generate-notes)
+          ./scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          # Isi CHANGELOG.md di atas, lalu daftar PR yang dibuat GitHub.
+          flags=(--verify-tag --notes-file "$RUNNER_TEMP/notes.md" --generate-notes)
           # Tag seperti v1.2.3-rc.1 ditandai sebagai prerelease.
           [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" release/* "${flags[@]}"

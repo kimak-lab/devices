@@ -150,13 +150,13 @@ func (a *agent) ask(kind string, dev dbus.ObjectPath, code string) (pairingAnswe
 }
 
 func (a *agent) respond(id string, accept bool, value string) {
+	// Hold the lock while sending, because cancelAll closes the channel.
 	a.mu.Lock()
-	ch, ok := a.pending[id]
-	a.mu.Unlock()
-	if ok {
+	defer a.mu.Unlock()
+	if ch, ok := a.pending[id]; ok {
 		select {
 		case ch <- pairingAnswer{accept: accept, value: value}:
-		default:
+		default: // Already answered.
 		}
 	}
 }

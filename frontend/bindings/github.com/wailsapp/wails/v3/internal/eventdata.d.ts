@@ -28,6 +28,7 @@ declare module "@wailsio/runtime" {
     namespace Events {
         interface CustomEvents {
             "audio:state": audio$0.State;
+            "audio:streams": audio$0.StreamState;
             "battery:state": power$0.State;
             "bluetooth:pairing": bluetooth$0.PairingPrompt;
             "bluetooth:state": bluetooth$0.State;

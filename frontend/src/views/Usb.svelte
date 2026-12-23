@@ -3,6 +3,7 @@
   import Icon from '../lib/Icon.svelte';
   import { app } from '../lib/store.svelte';
   import { usbIcon } from '../lib/usb';
+  import { t, tr } from '../lib/i18n.svelte';
 
   let showHubs = $state(false);
   let expanded = $state<Record<string, boolean>>({});
@@ -16,36 +17,36 @@
     if (mbps >= 10000) return 'USB 3.1 (10 Gbps)';
     if (mbps >= 5000) return 'USB 3.0 (5 Gbps)';
     if (mbps >= 480) return 'USB 2.0 (480 Mbps)';
-    if (mbps >= 12) return 'Full speed (12 Mbps)';
-    if (mbps > 0) return 'Low speed (1.5 Mbps)';
+    if (mbps >= 12) return t('Full speed (12 Mbps)');
+    if (mbps > 0) return t('Low speed (1.5 Mbps)');
     return '';
   }
 
   function drivers(d: usb.Device): string {
-    return [...new Set(d.interfaces.map((i) => i.driver).filter(Boolean))].join(', ');
+    return [...new Set((d.interfaces ?? []).map((i) => i.driver).filter(Boolean))].join(', ');
   }
 </script>
 
 {#if !st}
-  <div class="empty">Loading…</div>
+  <div class="empty">{t('Loading…')}</div>
 {:else if st.error}
-  <div class="notice glass danger"><Icon name="alert" />{st.error}</div>
+  <div class="notice glass danger"><Icon name="alert" />{tr(st.error)}</div>
 {:else}
   <div class="toolbar">
-    <span class="badge" class:ok={st.live} title={st.live ? 'Updated live via kernel uevents' : 'Updated every 3 seconds'}>
-      <span class="dot"></span>{st.live ? 'Live' : 'Polling'}
+    <span class="badge" class:ok={st.live} title={st.live ? t('Updated live via kernel uevents') : t('Updated every 3 seconds')}>
+      <span class="dot"></span>{st.live ? t('Live') : t('Polling')}
     </span>
-    <span class="muted">{devices.length} {devices.length === 1 ? 'device' : 'devices'}</span>
+    <span class="muted">{t(devices.length === 1 ? '{n} device' : '{n} devices', { n: devices.length })}</span>
     <span class="spacer"></span>
     <label class="toggle">
       <button
         class="switch"
         role="switch"
         aria-checked={showHubs}
-        aria-label="Show hubs"
+        aria-label={t('Show hubs')}
         onclick={() => (showHubs = !showHubs)}
       ></button>
-      Show hubs ({hubCount})
+      {t('Show hubs ({n})', { n: hubCount })}
     </label>
   </div>
 
@@ -58,7 +59,7 @@
             <div class="row-title">{d.product}</div>
             <div class="row-sub">
               {#if d.manufacturer}<span>{d.manufacturer}</span>{/if}
-              <span class="badge">{d.class || 'Unknown'}</span>
+              <span class="badge">{d.class || t('Unknown')}</span>
               {#if speed(d.speedMbps)}<span class="faint">{speed(d.speedMbps)}</span>{/if}
             </div>
           </div>
@@ -67,20 +68,20 @@
         </button>
         {#if expanded[d.id]}
           <dl class="facts details">
-            <div><dt>Location</dt><dd class="mono">Bus {d.bus} · Port {d.id} · Address {d.address}</dd></div>
-            <div><dt>USB version</dt><dd>{d.usbVersion || '–'}</dd></div>
-            {#if d.serial}<div><dt>Serial</dt><dd class="mono">{d.serial}</dd></div>{/if}
-            {#if d.maxPowerMa}<div><dt>Max power</dt><dd>{d.maxPowerMa} mA</dd></div>{/if}
+            <div><dt>{t('Location')}</dt><dd class="mono">{t('Bus {bus} · Port {port} · Address {address}', { bus: d.bus, port: d.id, address: d.address })}</dd></div>
+            <div><dt>{t('USB version')}</dt><dd>{d.usbVersion || '–'}</dd></div>
+            {#if d.serial}<div><dt>{t('Serial')}</dt><dd class="mono">{d.serial}</dd></div>{/if}
+            {#if d.maxPowerMa}<div><dt>{t('Max power')}</dt><dd>{d.maxPowerMa} mA</dd></div>{/if}
             {#if d.removable && d.removable !== 'unknown'}
-              <div><dt>Port</dt><dd>{d.removable === 'removable' ? 'External (removable)' : 'Internal'}</dd></div>
+              <div><dt>{t('Port')}</dt><dd>{d.removable === 'removable' ? t('External (removable)') : t('Internal')}</dd></div>
             {/if}
-            {#if drivers(d)}<div><dt>Driver</dt><dd class="mono">{drivers(d)}</dd></div>{/if}
-            {#if d.interfaces.length}
+            {#if drivers(d)}<div><dt>{t('Driver')}</dt><dd class="mono">{drivers(d)}</dd></div>{/if}
+            {#if d.interfaces?.length}
               <div>
-                <dt>Interface</dt>
+                <dt>{t('Interface')}</dt>
                 <dd>
                   {#each d.interfaces as i (i.number)}
-                    <span class="iface"><span class="mono">{i.number}</span> {i.class}{i.driver ? '' : ' (no driver)'}</span>
+                    <span class="iface"><span class="mono">{i.number}</span> {i.class}{i.driver ? '' : ` ${t('(no driver)')}`}</span>
                   {/each}
                 </dd>
               </div>
@@ -89,7 +90,7 @@
         {/if}
       </div>
     {:else}
-      <div class="empty">No USB devices plugged in.</div>
+      <div class="empty">{t('No USB devices plugged in.')}</div>
     {/each}
   </div>
 {/if}

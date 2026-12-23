@@ -160,37 +160,9 @@ func (s *Service) GetState() State {
 		if err != nil {
 			continue
 		}
-		kind := deviceTypes[u32(p, "Type")]
-		if kind == "line-power" {
-			continue
+		if b, ok := readBattery(path, p); ok {
+			st.Batteries = append(st.Batteries, b)
 		}
-		// UPower still lists empty battery slots, with IsPresent set to false.
-		if v, ok := p["IsPresent"]; ok {
-			if present, _ := v.Value().(bool); !present {
-				continue
-			}
-		}
-		b := Battery{
-			Path:        string(path),
-			NativePath:  str(p, "NativePath"),
-			Model:       str(p, "Model"),
-			Vendor:      str(p, "Vendor"),
-			Serial:      str(p, "Serial"),
-			Kind:        kind,
-			State:       deviceStates[u32(p, "State")],
-			Percentage:  f64(p, "Percentage"),
-			PowerSupply: boolean(p, "PowerSupply"),
-			TimeToEmpty: i64(p, "TimeToEmpty"),
-			TimeToFull:  i64(p, "TimeToFull"),
-			EnergyRate:  f64(p, "EnergyRate"),
-			Capacity:    f64(p, "Capacity"),
-			IconName:    str(p, "IconName"),
-			UpdatedAt:   int64(u64(p, "UpdateTime")),
-		}
-		if b.Model == "" {
-			b.Model = defaultName(b)
-		}
-		st.Batteries = append(st.Batteries, b)
 	}
 
 	// Laptop batteries first, then peripherals by name.
@@ -202,6 +174,42 @@ func (s *Service) GetState() State {
 		return strings.ToLower(a.Model) < strings.ToLower(b.Model)
 	})
 	return st
+}
+
+// readBattery converts the properties of a UPower device. It reports false for
+// AC adapters and empty battery slots.
+func readBattery(path dbus.ObjectPath, p map[string]dbus.Variant) (Battery, bool) {
+	kind := deviceTypes[u32(p, "Type")]
+	if kind == "line-power" {
+		return Battery{}, false
+	}
+	// UPower still lists empty battery slots, with IsPresent set to false.
+	if v, ok := p["IsPresent"]; ok {
+		if present, _ := v.Value().(bool); !present {
+			return Battery{}, false
+		}
+	}
+	b := Battery{
+		Path:        string(path),
+		NativePath:  str(p, "NativePath"),
+		Model:       str(p, "Model"),
+		Vendor:      str(p, "Vendor"),
+		Serial:      str(p, "Serial"),
+		Kind:        kind,
+		State:       deviceStates[u32(p, "State")],
+		Percentage:  f64(p, "Percentage"),
+		PowerSupply: boolean(p, "PowerSupply"),
+		TimeToEmpty: i64(p, "TimeToEmpty"),
+		TimeToFull:  i64(p, "TimeToFull"),
+		EnergyRate:  f64(p, "EnergyRate"),
+		Capacity:    f64(p, "Capacity"),
+		IconName:    str(p, "IconName"),
+		UpdatedAt:   int64(u64(p, "UpdateTime")),
+	}
+	if b.Model == "" {
+		b.Model = defaultName(b)
+	}
+	return b, true
 }
 
 // HistoryPoint is a battery level recorded at a point in time.
