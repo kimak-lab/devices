@@ -4,20 +4,28 @@ package hwids
 
 import (
 	"bufio"
+	"bytes"
+	"io"
 	"os"
 	"strings"
 	"sync"
 )
 
+// id is a vendor and product ID in lower case.
+type id struct{ vendor, product string }
+
+type names struct{ vendor, product string }
+
+// database finds names in a file. It only keeps the names that were asked for:
+// the files list tens of thousands, and a computer has a few of those devices.
 type database struct {
 	paths []string
 
-	once     sync.Once
-	vendors  map[string]string
-	products map[string]string // keyed by "vendor:product"
+	mu    sync.Mutex
+	found map[id]names // Also holds the IDs that are not listed.
 }
 
-// The databases are shared so that each file is parsed at most once.
+// The databases are shared so that each name is read at most once.
 var (
 	// Installed by usbutils or hwdata.
 	usbDB = &database{paths: []string{
@@ -45,55 +53,70 @@ func LookupPCI(vendor, device string) (string, string) {
 }
 
 func (db *database) lookup(vendor, product string) (string, string) {
-	db.once.Do(db.load)
-	vendor, product = strings.ToLower(vendor), strings.ToLower(product)
-	return db.vendors[vendor], db.products[vendor+":"+product]
+	key := id{strings.ToLower(vendor), strings.ToLower(product)}
+	db.mu.Lock()
+	defer db.mu.Unlock()
+	n, ok := db.found[key]
+	if !ok {
+		n = db.read(key)
+		if db.found == nil {
+			db.found = map[id]names{}
+		}
+		db.found[key] = n
+	}
+	return n.vendor, n.product
 }
 
-func (db *database) load() {
-	db.vendors = map[string]string{}
-	db.products = map[string]string{}
+func (db *database) read(key id) names {
 	for _, p := range db.paths {
 		f, err := os.Open(p)
 		if err != nil {
 			continue
 		}
 		defer f.Close()
-		db.parse(bufio.NewScanner(f))
-		return
+		return find(f, key)
 	}
+	return names{}
 }
 
-// parse reads the vendor list, in which each "vvvv  Vendor name" line is followed
+// find reads the vendor list, in which each "vvvv  Vendor name" line is followed
 // by its "\tpppp  Product name" lines. PCI subsystems, indented by two tabs, and
 // the sections after the list (device classes, HID usages, and so on) are ignored.
-func (db *database) parse(sc *bufio.Scanner) {
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	vendor := ""
+// Lines are compared in the read buffer, so only the names found are copied.
+func find(r io.Reader, key id) names {
+	var n names
+	inVendor := false
+	sc := bufio.NewScanner(r)
 	for sc.Scan() {
-		line := sc.Text()
-		if line == "" || line[0] == '#' {
+		line := sc.Bytes()
+		if len(line) == 0 || line[0] == '#' {
 			continue
 		}
 		if line[0] == '\t' {
-			if vendor == "" || len(line) < 7 || line[1] == '\t' {
-				continue
-			}
-			id, name, ok := strings.Cut(line[1:], "  ")
-			if ok && len(id) == 4 {
-				db.products[vendor+":"+strings.ToLower(id)] = strings.TrimSpace(name)
-			}
-			continue
-		}
-		id, name, ok := strings.Cut(line, "  ")
-		if !ok || len(id) != 4 {
-			// A line such as "C 00  ..." starts the next section.
-			if len(line) > 1 && line[1] == ' ' {
-				return
+			if inVendor {
+				if name, ok := entry(line[1:], key.product); ok {
+					n.product = name
+					return n
+				}
 			}
 			continue
 		}
-		vendor = strings.ToLower(id)
-		db.vendors[vendor] = strings.TrimSpace(name)
+		// The products of the vendor end at the next vendor, and the list ends at a
+		// line such as "C 00  ...", which starts the next section.
+		if inVendor || len(line) > 1 && line[1] == ' ' {
+			return n
+		}
+		n.vendor, inVendor = entry(line, key.vendor)
 	}
+	return n
+}
+
+// entry returns the name in an "iiii  Name" line, if the line is about the given
+// ID.
+func entry(line []byte, id string) (string, bool) {
+	listed, name, ok := bytes.Cut(line, []byte("  "))
+	if !ok || len(listed) != 4 || !strings.EqualFold(string(listed), id) {
+		return "", false
+	}
+	return string(bytes.TrimSpace(name)), true
 }

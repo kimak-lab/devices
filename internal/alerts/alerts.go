@@ -2,7 +2,9 @@
 package alerts
 
 import (
+	"maps"
 	"math"
+	"slices"
 	"strings"
 	"sync"
 
@@ -42,6 +44,23 @@ type Alerts struct {
 // settings returns whether to report batteries, and the level that is low.
 func New(send func(Message), settings func() (enabled bool, lowBattery int), language func() i18n.Language) *Alerts {
 	return &Alerts{send: send, settings: settings, language: language, warned: map[string]bool{}}
+}
+
+// Warned returns the batteries that were reported since they were last charged.
+func (a *Alerts) Warned() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Sorted(maps.Keys(a.warned))
+}
+
+// SetWarned marks batteries as reported, so that they are not reported again
+// until they were charged. It takes the result of Warned.
+func (a *Alerts) SetWarned(batteries []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, key := range batteries {
+		a.warned[key] = true
+	}
 }
 
 // Update handles the payload of a state event. Other events are ignored.

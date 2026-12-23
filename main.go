@@ -41,7 +41,7 @@ func main() {
 	}
 
 	prefs := settings.New()
-	desk := newDesktop(prefs)
+	desk := newDesktop(prefs, takeHandover())
 
 	var app *application.App
 	emit := func(name string, data any) {
@@ -75,7 +75,9 @@ func main() {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		Linux: application.LinuxOptions{
-			ProgramName: "devices",
+			// Desktops find the icon of a window by this ID, so it must match
+			// StartupWMClass in the .desktop files.
+			ApplicationID: appID,
 		},
 		Mac: application.MacOptions{
 			ApplicationShouldTerminateAfterLastWindowClosed: true,
@@ -84,7 +86,7 @@ func main() {
 
 	// At login, open in the tray if that is also where closing the window leads.
 	hidden := slices.Contains(os.Args[1:], settings.HiddenFlag) && prefs.CloseToTray() && desk.bus != nil
-	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
+	desk.start(app, application.WebviewWindowOptions{
 		Title:            "Device Manager",
 		Width:            1100,
 		Height:           720,
@@ -92,11 +94,10 @@ func main() {
 		MinHeight:        520,
 		BackgroundColour: application.NewRGB(16, 19, 28),
 		URL:              "/",
-		Hidden:           hidden,
-	})
-	desk.start(app, window, s, hidden)
+	}, s, hidden)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}
+	desk.handOver()
 }

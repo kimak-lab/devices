@@ -23,6 +23,9 @@ import (
 //go:embed frontend/public/devices.png
 var icon []byte
 
+// appID identifies the app to the desktop.
+const appID = "io.github.kimak-lab.devices"
+
 // trayTimeout is how long to wait for a tray before showing the window of an app
 // that was started hidden. The tray can load after the app at login.
 const trayTimeout = 10 * time.Second
@@ -31,7 +34,16 @@ const trayTimeout = 10 * time.Second
 // notifications. Without a session bus, only the window works.
 type desktop struct {
 	prefs *settings.Service
-	// window is nil until start. A second launch can ask for it before that.
+	// previous is nil unless this copy took over from one that closed its window.
+	previous *handover
+	// next is set when the window closes to the tray.
+	next atomic.Pointer[handover]
+
+	// open creates the window. It is nil until start, and a second launch can ask
+	// for the window before that.
+	open atomic.Pointer[func()]
+	// window is nil until the window is needed: in the tray, the app runs without
+	// one to save memory.
 	window atomic.Pointer[application.WebviewWindow]
 
 	// The fields below are nil without a session bus.
@@ -45,15 +57,26 @@ type desktop struct {
 	notifierReady chan struct{}
 }
 
-func newDesktop(prefs *settings.Service) *desktop {
-	d := &desktop{prefs: prefs, notifierReady: make(chan struct{})}
+func newDesktop(prefs *settings.Service, previous *handover) *desktop {
+	d := &desktop{prefs: prefs, previous: previous, notifierReady: make(chan struct{})}
 	bus, err := dbus.ConnectSessionBus()
 	if err != nil {
 		log.Printf("no tray, notifications, or single instance: %v", err)
 		return d
 	}
 	d.bus = bus
+	if previous != nil {
+		waitForName(bus, instanceID()+".SingleInstance") // The name that Wails uses.
+	}
 	return d
+}
+
+// instanceID is shared by the copies of the app that cannot run side by side.
+func instanceID() string {
+	if version == "dev" {
+		return appID + ".dev" // Runs next to an installed copy.
+	}
+	return appID
 }
 
 // singleInstance makes a second launch show the window of the first. It is nil
@@ -62,12 +85,8 @@ func (d *desktop) singleInstance() *application.SingleInstanceOptions {
 	if d.bus == nil {
 		return nil
 	}
-	id := "io.github.kimak-lab.devices"
-	if version == "dev" {
-		id += ".dev" // Runs next to an installed copy.
-	}
 	return &application.SingleInstanceOptions{
-		UniqueID:               id,
+		UniqueID:               instanceID(),
 		OnSecondInstanceLaunch: func(application.SecondInstanceData) { d.show() },
 	}
 }
@@ -80,9 +99,21 @@ type services struct {
 	update    *update.Service
 }
 
-// start sets up the tray and notifications of a new app.
-func (d *desktop) start(app *application.App, window *application.WebviewWindow, s services, hidden bool) {
-	d.window.Store(window)
+// start sets up the window, tray, and notifications of a new app. If hidden is
+// set, the window is only created once the user asks for it.
+func (d *desktop) start(app *application.App, window application.WebviewWindowOptions, s services, hidden bool) {
+	var opened atomic.Bool
+	open := func() {
+		// Not a sync.Once: creating the window needs the main thread, which must
+		// not wait here for another caller.
+		if opened.CompareAndSwap(false, true) {
+			d.openWindow(app, window)
+		}
+	}
+	d.open.Store(&open)
+	if !hidden {
+		open()
+	}
 	if d.bus == nil {
 		return
 	}
@@ -93,6 +124,9 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 		}
 	})
 	d.alerts = alerts.New(d.notify, d.prefs.BatteryAlerts, d.prefs.Locale)
+	if d.previous != nil {
+		d.alerts.SetWarned(d.previous.Warned)
+	}
 	d.tray = tray.New(d.bus, tray.Actions{
 		Show:    d.show,
 		Quit:    app.Quit,
@@ -111,22 +145,6 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 	})
 
 	d.prefs.OnLanguageChange(d.tray.Refresh)
-
-	window.RegisterHook(events.Common.WindowClosing, func(e *application.WindowEvent) {
-		if !d.prefs.CloseToTray() || !d.tray.Available() {
-			return // Closes the window, which quits the app.
-		}
-		e.Cancel()
-		window.Hide()
-		if d.prefs.TakeTrayHint() {
-			lang := d.prefs.Locale()
-			d.notify(alerts.Message{
-				ID:    "tray",
-				Title: lang.T("Device Manager is still running"),
-				Body:  lang.T("Open it from the system tray. You can change this in Settings."),
-			})
-		}
-	})
 
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		ctx := app.Context()
@@ -149,6 +167,54 @@ func (d *desktop) start(app *application.App, window *application.WebviewWindow,
 			d.show()
 		}
 	})
+
+	if d.previous != nil && d.prefs.TakeTrayHint() {
+		lang := d.prefs.Locale()
+		d.notify(alerts.Message{
+			ID:    "tray",
+			Title: lang.T("Device Manager is still running"),
+			Body:  lang.T("Open it from the system tray. You can change this in Settings."),
+		})
+	}
+}
+
+// openWindow creates the window, as large as it was before it closed to the tray.
+func (d *desktop) openWindow(app *application.App, options application.WebviewWindowOptions) {
+	if p := d.previous; p != nil {
+		if p.Width > 0 && p.Height > 0 {
+			options.Width, options.Height = p.Width, p.Height
+		}
+		if p.Maximised {
+			options.StartState = application.WindowStateMaximised
+		}
+	}
+	window := app.Window.NewWithOptions(options)
+	// Closing the window always quits the app. If it should stay in the tray, a new
+	// copy without a window takes over.
+	window.RegisterHook(events.Common.WindowClosing, func(*application.WindowEvent) {
+		if app.Context().Err() != nil {
+			return // The user quit the app, which closes the window as well.
+		}
+		if d.tray == nil || !d.prefs.CloseToTray() || !d.tray.Available() {
+			return
+		}
+		h := &handover{Maximised: window.IsMaximised(), Warned: d.alerts.Warned()}
+		if !h.Maximised {
+			h.Width, h.Height = window.Size()
+		}
+		d.next.Store(h)
+	})
+	d.window.Store(window)
+}
+
+// handOver starts the copy of the app that stays in the tray, if the window was
+// closed for that. The app must have stopped, and must exit after this.
+func (d *desktop) handOver() {
+	if h := d.next.Load(); h != nil {
+		if err := h.start(); err != nil {
+			log.Printf("cannot stay in the tray: %v", err)
+		}
+	}
 }
 
 // handle passes the payload of a state event to the tray and the alerts.
@@ -160,9 +226,14 @@ func (d *desktop) handle(state any) {
 }
 
 func (d *desktop) show() {
+	open := d.open.Load()
+	if open == nil {
+		return // Still starting, so the window is about to open anyway.
+	}
 	window := d.window.Load()
 	if window == nil {
-		return // Still starting, so the window is about to open anyway.
+		(*open)()
+		return
 	}
 	window.Show()
 	if window.IsMinimised() {

@@ -4,6 +4,19 @@ What changed for users in each version of Device Manager. The section of a versi
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-23
+
+### Changed
+
+- The app uses much less memory in the tray: closing the window now also stops the web view behind it. Opening the window from the tray takes a moment longer.
+- Closing the window to the tray installs an update that is ready.
+- Names of USB and graphics devices are looked up without loading the whole list into memory.
+
+### Fixed
+
+- The dock showed a generic icon instead of the icon of the app. If you installed the app with `install.sh`, run it again to get this fix.
+- The list of processes in **Performance** was still measured while the window was hidden.
+
 ## 0.3.0 - 2026-12-23
 
 ### Added
