@@ -35,6 +35,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+      # Gagal di awal, sebelum build, jika versi ini belum ada di CHANGELOG.md.
+      - name: Release notes
+        if: github.ref_type == 'tag'
+        run: ./scripts/release-notes.sh "$GITHUB_REF_NAME"
       - uses: actions/setup-go@v7
         id: go
         with:
@@ -190,7 +194,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          flags=(--verify-tag --generate-notes)
+          ./scripts/release-notes.sh "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          # Isi CHANGELOG.md di atas, lalu daftar PR yang dibuat GitHub.
+          flags=(--verify-tag --notes-file "$RUNNER_TEMP/notes.md" --generate-notes)
           # Tag seperti v1.2.3-rc.1 ditandai sebagai prerelease.
           [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" release/* "${flags[@]}"

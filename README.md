@@ -195,6 +195,7 @@ frontend/bindings/      generated TypeScript bindings (do not edit)
 build/                  build tasks and packaging for each platform
 install.sh              installs the latest release for the current user
 scripts/set-version.sh  writes the release version into version.go and package metadata
+scripts/release-notes.sh prints the section of a version in CHANGELOG.md
 ```
 
 `wails3 dev` and `wails3 build` regenerate the bindings. To do it by hand, run `wails3 task common:generate:bindings`.
@@ -204,6 +205,8 @@ scripts/set-version.sh  writes the release version into version.go and package m
 English is written in the code. In the frontend, wrap text in `t('…')` and add its translation to `frontend/src/lib/locales/id.ts`; `npm run check` fails if it is missing. Messages of the Go services, the tray menu, and notifications are translated in `internal/i18n/id.json`, which a test compares with the source code.
 
 ### Releasing
+
+Describe changes that users notice under **Unreleased** in [CHANGELOG.md](CHANGELOG.md). Before you tag a version, rename that heading to the version and date, such as `## 1.2.3 - 2026-12-31`, and add a new, empty `## Unreleased` above it. CI puts the section at the top of the release notes, and fails if a version has none. Prereleases without their own section use **Unreleased**.
 
 Pushing a tag such as `v1.2.3` makes CI build the packages (`.deb`, `.rpm`, and Arch Linux) and publish them as a GitHub release with checksums. Tags with a suffix, such as `v1.2.3-rc.1`, become prereleases, which `install.sh` and automatic updates skip.
 
