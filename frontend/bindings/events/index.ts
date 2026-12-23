@@ -14,6 +14,11 @@ import "../github.com/wailsapp/wails/v3/internal/eventcreate.js";
 export const AudioState = "audio:state";
 
 /**
+ * Name of the custom event "audio:streams".
+ */
+export const AudioStreams = "audio:streams";
+
+/**
  * Name of the custom event "battery:state".
  */
 export const BatteryState = "battery:state";

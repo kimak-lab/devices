@@ -30,6 +30,7 @@ func init() {
 	application.RegisterEvent[usb.State](usb.EventState)
 	application.RegisterEvent[network.State](network.EventState)
 	application.RegisterEvent[audio.State](audio.EventState)
+	application.RegisterEvent[audio.StreamState](audio.EventStreams)
 	application.RegisterEvent[update.State](update.EventState)
 }
 

@@ -79,7 +79,7 @@
     network: { title: 'Network', sub: 'Wi-Fi and Ethernet connections' },
     battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
     usb: { title: 'USB', sub: 'Devices plugged into USB ports, updated automatically' },
-    audio: { title: 'Audio', sub: 'Outputs, inputs, volume, and sound device profiles' },
+    audio: { title: 'Audio', sub: 'Outputs, inputs, apps, and sound device profiles' },
     settings: { title: 'Settings', sub: 'Startup, notifications, theme, and updates' },
   };
 

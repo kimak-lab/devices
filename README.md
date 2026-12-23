@@ -51,6 +51,7 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 **Audio**
 - Choose the default output and input
 - Set volume, mute, and port per device
+- Set the volume of each app that plays sound, and choose its output
 - Switch card profiles, such as A2DP (high quality) and HFP (with microphone)
 
 **System tray**

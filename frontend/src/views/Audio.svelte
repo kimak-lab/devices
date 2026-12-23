@@ -3,6 +3,7 @@
   import { profileHint, profileLabel } from '../lib/audio';
   import Icon, { type IconName } from '../lib/Icon.svelte';
   import Select from '../lib/Select.svelte';
+  import NodeVolume from '../lib/NodeVolume.svelte';
   import VolumeControl from '../lib/VolumeControl.svelte';
   import { app, run } from '../lib/store.svelte';
 
@@ -14,6 +15,13 @@
   const cards = $derived(
     (st?.cards ?? []).filter((c) => (c.profiles ?? []).filter((p) => p.available && p.name !== 'off').length > 1),
   );
+
+  const streams = $derived(app.streams?.streams ?? []);
+  const outputs = $derived((st?.sinks ?? []).map((n) => ({ value: n.name, label: n.description })));
+
+  function outputOf(s: audio.Stream): string {
+    return (st?.sinks ?? []).find((n) => n.index === s.sink)?.name ?? '';
+  }
 
   function makeDefault(kind: Kind, n: audio.Node) {
     run(
@@ -85,7 +93,7 @@
           />
         {/if}
       </div>
-      <VolumeControl {kind} node={n} />
+      <NodeVolume {kind} node={n} />
     </div>
   </div>
 {/snippet}
@@ -112,6 +120,41 @@
       {@render nodeRow('source', n)}
     {:else}
       <div class="empty">No audio inputs (microphones).</div>
+    {/each}
+  </div>
+
+  <div class="section-title">Apps</div>
+  <div class="card list">
+    {#if app.streams?.error}<div class="empty">{app.streams.error}</div>{/if}
+    {#each streams as s (s.index)}
+      <div class="row node">
+        <div class="row-icon" class:on={!s.paused}><Icon name="volume" /></div>
+        <div class="row-main">
+          <div class="row-title">{s.app}</div>
+          <div class="row-sub">
+            {#if s.paused}<span class="badge">Paused</span>{/if}
+            {#if s.title}<span>{s.title}</span>{/if}
+            {#if outputs.length > 1}
+              <Select
+                small
+                label="Output of {s.app}"
+                value={outputOf(s)}
+                options={outputs}
+                onchange={(sink) => run(() => svc.MoveStream(s.index, sink))}
+              />
+            {/if}
+          </div>
+          <VolumeControl
+            volume={s.volume}
+            mute={s.mute}
+            label={s.app}
+            onvolume={(v) => svc.SetStreamVolume(s.index, v)}
+            onmute={(m) => svc.SetStreamMute(s.index, m)}
+          />
+        </div>
+      </div>
+    {:else}
+      {#if !app.streams?.error}<div class="empty">No app is playing sound.</div>{/if}
     {/each}
   </div>
 

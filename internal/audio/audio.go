@@ -87,6 +87,9 @@ type State struct {
 type Service struct {
 	emit    func(name string, data any)
 	refresh *debounce.Debouncer
+	// streams is separate from refresh, because apps change their streams much
+	// more often than devices change.
+	streams *debounce.Debouncer
 	ctx     context.Context
 	cancel  context.CancelFunc
 }
@@ -95,6 +98,7 @@ type Service struct {
 func New(emit func(name string, data any)) *Service {
 	s := &Service{emit: emit}
 	s.refresh = debounce.New(150*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
+	s.streams = debounce.New(150*time.Millisecond, func() { s.emit(EventStreams, s.GetStreams()) })
 	return s
 }
 
@@ -109,6 +113,7 @@ func (s *Service) ServiceShutdown() error {
 		s.cancel()
 	}
 	s.refresh.Stop()
+	s.streams.Stop()
 	return nil
 }
 
@@ -129,15 +134,11 @@ func (s *Service) subscribe() {
 			started := time.Now()
 			sc := bufio.NewScanner(out)
 			for sc.Scan() {
-				line := sc.Text()
-				// Lines look like "Event 'change' on sink #52". Application streams
-				// (sink-input and source-output) are noisy and irrelevant here.
-				if strings.Contains(line, "sink-input") || strings.Contains(line, "source-output") {
-					continue
-				}
-				if strings.Contains(line, " sink ") || strings.Contains(line, " source ") ||
-					strings.Contains(line, " card ") || strings.Contains(line, " server") {
+				switch subject(sc.Text()) {
+				case "sink", "source", "card", "server":
 					s.refresh.Trigger()
+				case "sink-input":
+					s.streams.Trigger()
 				}
 			}
 			if err := sc.Err(); err != nil {
@@ -149,6 +150,7 @@ func (s *Service) subscribe() {
 			}
 			// The server may have restarted, so the last state could be stale.
 			s.refresh.Trigger()
+			s.streams.Trigger()
 		}
 		select {
 		case <-s.ctx.Done():
@@ -157,6 +159,14 @@ func (s *Service) subscribe() {
 		}
 		backoff = min(backoff*2, 30*time.Second)
 	}
+}
+
+// subject returns what a line of "pactl subscribe" is about. Lines look like
+// "Event 'change' on sink #52".
+func subject(line string) string {
+	_, rest, _ := strings.Cut(line, " on ")
+	name, _, _ := strings.Cut(rest, " ")
+	return name
 }
 
 // The json* types mirror the output of "pactl -f json".

@@ -5,7 +5,7 @@
   import * as audio from '../../bindings/devices/internal/audio';
   import BatteryHistory from '../lib/BatteryHistory.svelte';
   import Meter from '../lib/Meter.svelte';
-  import VolumeControl from '../lib/VolumeControl.svelte';
+  import NodeVolume from '../lib/NodeVolume.svelte';
   import Icon, { bluezIcon } from '../lib/Icon.svelte';
   import { profileHint, profileKind, profileLabel } from '../lib/audio';
   import { audioCard, batteryInfo, batteryLevel } from '../lib/bt';
@@ -243,7 +243,7 @@
                   </button>
                 {/if}
               </div>
-              <VolumeControl kind={k} node={n} />
+              <NodeVolume kind={k} node={n} />
             </div>
           </div>
         {/each}

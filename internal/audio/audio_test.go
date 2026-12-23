@@ -75,3 +75,33 @@ func TestVolArg(t *testing.T) {
 		}
 	}
 }
+
+func TestToStreams(t *testing.T) {
+	got := toStreams(fixture[[]jsonStream](t, "sink-inputs.json"))
+	want := []Stream{
+		{Index: 12, App: "browser", Mute: true, Volume: 45, Paused: true, Sink: 90},
+		{Index: 13, App: "game", Sink: 58},
+		{Index: 3573, App: "Test Player", Title: "audiotest wave", Volume: 100, Sink: 58},
+		{Index: 14, App: "Unknown app", Sink: 58},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("streams = %+v\nwant %+v", got, want)
+	}
+	if got := toStreams(nil); got == nil || len(got) != 0 {
+		t.Errorf("streams of nil = %#v, want an empty list", got)
+	}
+}
+
+func TestSubject(t *testing.T) {
+	for line, want := range map[string]string{
+		"Event 'change' on sink #52":       "sink",
+		"Event 'new' on sink-input #3573":  "sink-input",
+		"Event 'new' on source-output #12": "source-output",
+		"Event 'change' on server #0":      "server",
+		"":                                 "",
+	} {
+		if got := subject(line); got != want {
+			t.Errorf("subject(%q) = %q, want %q", line, got, want)
+		}
+	}
+}

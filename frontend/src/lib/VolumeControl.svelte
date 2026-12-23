@@ -1,11 +1,25 @@
 <script lang="ts">
-  import * as audio from '../../bindings/devices/internal/audio';
   import Icon from './Icon.svelte';
   import { run } from './store.svelte';
 
-  let { kind, node: n }: { kind: 'sink' | 'source'; node: audio.Node } = $props();
+  let {
+    volume,
+    mute,
+    label,
+    mic = false,
+    onvolume,
+    onmute,
+  }: {
+    volume: number;
+    mute: boolean;
+    /** What the volume belongs to, for screen readers. */
+    label: string;
+    /** Shows a microphone instead of a speaker. */
+    mic?: boolean;
+    onvolume: (percent: number) => Promise<void>;
+    onmute: (mute: boolean) => Promise<void>;
+  } = $props();
 
-  const svc = audio.Service;
   const STEP = 5;
   const MAX = 150;
 
@@ -14,11 +28,11 @@
   let dragging = $state<number | null>(null);
   let lastSent = 0;
 
-  const vol = $derived(dragging ?? n.volume);
+  const vol = $derived(dragging ?? volume);
 
   function setVolume(value: number) {
     value = Math.max(0, Math.min(MAX, Math.round(value)));
-    return run(() => (kind === 'sink' ? svc.SetSinkVolume(n.name, value) : svc.SetSourceVolume(n.name, value)));
+    return run(() => onvolume(value));
   }
 
   function onInput(value: number) {
@@ -36,47 +50,45 @@
   }
 
   function toggleMute() {
-    run(() => (kind === 'sink' ? svc.SetSinkMute(n.name, !n.mute) : svc.SetSourceMute(n.name, !n.mute)));
+    run(() => onmute(!mute));
   }
 
   // Snaps to the next multiple of STEP, e.g. 63 → 65 or 60.
   function nudge(dir: 1 | -1) {
-    const base = dir > 0 ? Math.floor(n.volume / STEP) : Math.ceil(n.volume / STEP);
+    const base = dir > 0 ? Math.floor(volume / STEP) : Math.ceil(volume / STEP);
     setVolume((base + dir) * STEP);
   }
 
-  const muteIcon = $derived(
-    n.mute ? (kind === 'sink' ? 'volume-x' : 'mic-off') : kind === 'sink' ? 'volume' : 'mic',
-  );
+  const muteIcon = $derived(mic ? (mute ? 'mic-off' : 'mic') : mute ? 'volume-x' : 'volume');
 </script>
 
 <div class="volume">
   <button
     class="btn ghost icon-only mute"
-    class:muted-btn={n.mute}
-    title={n.mute ? 'Unmute' : 'Mute'}
-    aria-pressed={n.mute}
+    class:muted-btn={mute}
+    title={mute ? 'Unmute' : 'Mute'}
+    aria-pressed={mute}
     onclick={toggleMute}
   >
     <Icon name={muteIcon} size={17} />
   </button>
   <button class="btn ghost icon-only step" title="Decrease by {STEP}%" aria-label="Decrease volume"
-    disabled={n.volume <= 0} onclick={() => nudge(-1)}><Icon name="minus" size={15} /></button>
+    disabled={volume <= 0} onclick={() => nudge(-1)}><Icon name="minus" size={15} /></button>
   <input
     type="range"
     min="0"
     max={MAX}
     step="1"
     value={vol}
-    class:dim={n.mute}
+    class:dim={mute}
     style:--ratio={Math.min(vol, MAX) / MAX}
-    aria-label="Volume {n.description}"
+    aria-label="Volume {label}"
     aria-valuetext="{vol}%"
     oninput={(e) => onInput(+e.currentTarget.value)}
     onchange={(e) => onChange(+e.currentTarget.value)}
   />
   <button class="btn ghost icon-only step" title="Increase by {STEP}%" aria-label="Increase volume"
-    disabled={n.volume >= MAX} onclick={() => nudge(1)}><Icon name="plus" size={15} /></button>
+    disabled={volume >= MAX} onclick={() => nudge(1)}><Icon name="plus" size={15} /></button>
   <span class="vol" class:over={vol > 100}>{vol}%</span>
 </div>
 

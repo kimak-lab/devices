@@ -3,7 +3,7 @@
   import Icon, { bluezIcon, type IconName } from '../lib/Icon.svelte';
   import LineChart from '../lib/LineChart.svelte';
   import Meter from '../lib/Meter.svelte';
-  import VolumeControl from '../lib/VolumeControl.svelte';
+  import NodeVolume from '../lib/NodeVolume.svelte';
   import { kindIcon, kindLabel, stateLabel, timeText } from '../lib/battery';
   import { batteryInfo, batteryLevel, upowerBattery } from '../lib/bt';
   import { rate, signal, speed, status } from '../lib/network';
@@ -248,13 +248,13 @@
       {#if sink}
         <div class="channel">
           <div class="channel-name"><span class="faint small">Output</span><div class="row-title">{sink.description}</div></div>
-          <VolumeControl kind="sink" node={sink} />
+          <NodeVolume kind="sink" node={sink} />
         </div>
       {/if}
       {#if source}
         <div class="channel">
           <div class="channel-name"><span class="faint small">Input</span><div class="row-title">{source.description}</div></div>
-          <VolumeControl kind="source" node={source} />
+          <NodeVolume kind="source" node={source} />
         </div>
       {/if}
       {#if !sink && !source}<div class="muted">No default output or input.</div>{/if}
