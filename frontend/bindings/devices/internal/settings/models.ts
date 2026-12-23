@@ -14,4 +14,20 @@ export interface State {
      * LaunchAtLogin reports whether the app opens when the user logs in.
      */
     "launchAtLogin": boolean;
+
+    /**
+     * CloseToTray reports whether closing the window keeps the app running in
+     * the system tray.
+     */
+    "closeToTray": boolean;
+
+    /**
+     * BatteryAlerts reports whether to notify about devices with a low battery.
+     */
+    "batteryAlerts": boolean;
+
+    /**
+     * LowBattery is the level, in percent, at which a battery counts as low.
+     */
+    "lowBattery": number;
 }

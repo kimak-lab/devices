@@ -26,6 +26,12 @@
     { value: 'dark', label: 'Dark' },
   ];
 
+  const levels = $derived(
+    [...new Set([10, 15, 20, 30, st?.lowBattery ?? 15])]
+      .sort((a, b) => a - b)
+      .map((n) => ({ value: `${n}`, label: `${n}%` })),
+  );
+
   async function reload() {
     app.settings = await svc.GetState();
   }
@@ -82,6 +88,53 @@
         disabled={saving}
         onclick={() => save(() => svc.SetLaunchAtLogin(!st.launchAtLogin))}
       ></button>
+    </div>
+    <div class="row">
+      <div class="row-icon" class:on={st.closeToTray}><Icon name="tray" /></div>
+      <div class="row-main">
+        <div class="row-title">Keep running when closed</div>
+        <div class="row-sub">Closing the window leaves the app in the system tray, if your desktop has one</div>
+      </div>
+      <button
+        class="switch"
+        role="switch"
+        aria-checked={st.closeToTray}
+        aria-label="Keep running when closed"
+        disabled={saving}
+        onclick={() => save(() => svc.SetCloseToTray(!st.closeToTray))}
+      ></button>
+    </div>
+  </div>
+
+  <div class="section-title">Notifications</div>
+  <div class="card list">
+    <div class="row">
+      <div class="row-icon" class:on={st.batteryAlerts}><Icon name="bell" /></div>
+      <div class="row-main">
+        <div class="row-title">Low battery of devices</div>
+        <div class="row-sub">Such as a mouse or headset. Your desktop warns about the laptop itself</div>
+      </div>
+      <button
+        class="switch"
+        role="switch"
+        aria-checked={st.batteryAlerts}
+        aria-label="Low battery of devices"
+        disabled={saving}
+        onclick={() => save(() => svc.SetBatteryAlerts(!st.batteryAlerts))}
+      ></button>
+    </div>
+    <div class="row">
+      <div class="row-icon"><Icon name="battery" /></div>
+      <div class="row-main">
+        <div class="row-title">Low battery level</div>
+        <div class="row-sub">Also used for the warnings on Home</div>
+      </div>
+      <Select
+        label="Low battery level"
+        value={`${st.lowBattery}`}
+        options={levels}
+        onchange={(v) => save(() => svc.SetLowBattery(Number(v)))}
+      />
     </div>
   </div>
 

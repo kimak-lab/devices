@@ -35,8 +35,6 @@
 
   let { onOpen }: { onOpen: (tab: Target) => void } = $props();
 
-  const LOW_BATTERY = 15;
-
   const traffic = watchTraffic();
   const perf = watchPerformance();
   let radioBusy = $state(false);
@@ -123,11 +121,12 @@
     return out;
   });
 
+  const lowBattery = $derived(app.settings?.lowBattery ?? 15);
   const low = $derived([
     ...laptop
-      .filter((b) => b.state === 'discharging' && b.percentage <= LOW_BATTERY)
+      .filter((b) => b.state === 'discharging' && b.percentage <= lowBattery)
       .map((b) => ({ key: b.path, name: laptopName(b.model), battery: Math.round(b.percentage), tab: 'battery' as Target })),
-    ...items.flatMap((i) => (i.battery !== null && i.battery <= LOW_BATTERY && !i.charging ? [{ key: i.key, name: `${i.name} battery`, battery: i.battery, tab: i.tab }] : [])),
+    ...items.flatMap((i) => (i.battery !== null && i.battery <= lowBattery && !i.charging ? [{ key: i.key, name: `${i.name} battery`, battery: i.battery, tab: i.tab }] : [])),
   ]);
 </script>
 

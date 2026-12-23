@@ -80,7 +80,7 @@
     battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
     usb: { title: 'USB', sub: 'Devices plugged into USB ports, updated automatically' },
     audio: { title: 'Audio', sub: 'Outputs, inputs, volume, and sound device profiles' },
-    settings: { title: 'Settings', sub: 'Startup, theme, and updates' },
+    settings: { title: 'Settings', sub: 'Startup, notifications, theme, and updates' },
   };
 
   onMount(start);

@@ -1,4 +1,5 @@
 import * as performance from '../../bindings/devices/internal/performance';
+import { page } from './visible.svelte';
 
 const INTERVAL = 1000;
 // How far back the charts go.
@@ -13,9 +14,11 @@ let history = $state.raw<{ time: number; sample: performance.Sample }[]>([]);
 let lastTime = 0;
 
 // Measures CPU, memory, and graphics usage for as long as the calling component
-// is mounted. Pauses in between leave a gap in the history.
+// is mounted and the window is on screen. Pauses in between leave a gap in the
+// history.
 export function watchPerformance() {
   $effect(() => {
+    if (!page.visible) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 

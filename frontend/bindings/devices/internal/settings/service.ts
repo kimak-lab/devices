@@ -29,8 +29,31 @@ export function SetAutoUpdate(enabled: boolean): $CancellablePromise<void> {
 }
 
 /**
- * SetLaunchAtLogin chooses whether the app opens when the user logs in.
+ * SetBatteryAlerts chooses whether to notify about devices with a low battery.
+ */
+export function SetBatteryAlerts(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(3259856751, enabled);
+}
+
+/**
+ * SetCloseToTray chooses whether closing the window keeps the app running in the
+ * system tray.
+ */
+export function SetCloseToTray(enabled: boolean): $CancellablePromise<void> {
+    return $Call.ByID(432445680, enabled);
+}
+
+/**
+ * SetLaunchAtLogin chooses whether the app opens when the user logs in. It then
+ * starts in the tray, if closing the window would leave it there as well.
  */
 export function SetLaunchAtLogin(enabled: boolean): $CancellablePromise<void> {
     return $Call.ByID(3927918014, enabled);
+}
+
+/**
+ * SetLowBattery sets the level, in percent, at which a battery counts as low.
+ */
+export function SetLowBattery(percent: number): $CancellablePromise<void> {
+    return $Call.ByID(3352405432, percent);
 }

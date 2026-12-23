@@ -5,6 +5,7 @@ package settings
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
 	"os"
@@ -24,12 +25,34 @@ type State struct {
 	AutoUpdate bool `json:"autoUpdate"`
 	// LaunchAtLogin reports whether the app opens when the user logs in.
 	LaunchAtLogin bool `json:"launchAtLogin"`
+	// CloseToTray reports whether closing the window keeps the app running in
+	// the system tray.
+	CloseToTray bool `json:"closeToTray"`
+	// BatteryAlerts reports whether to notify about devices with a low battery.
+	BatteryAlerts bool `json:"batteryAlerts"`
+	// LowBattery is the level, in percent, at which a battery counts as low.
+	LowBattery int `json:"lowBattery"`
 }
+
+const (
+	defaultLowBattery = 15
+	minLowBattery     = 5
+	maxLowBattery     = 50
+)
+
+// HiddenFlag is the argument that opens the app in the tray at login.
+const HiddenFlag = "--hidden"
 
 // preferences is the content of the settings file. LaunchAtLogin is not in it:
 // the autostart entry itself is the only record of that.
 type preferences struct {
-	AutoUpdate bool `json:"autoUpdate"`
+	AutoUpdate    bool `json:"autoUpdate"`
+	CloseToTray   bool `json:"closeToTray"`
+	BatteryAlerts bool `json:"batteryAlerts"`
+	LowBattery    int  `json:"lowBattery"`
+	// TrayHintShown reports whether the user was told that the app keeps
+	// running after its window is closed.
+	TrayHintShown bool `json:"trayHintShown"`
 }
 
 // Service exposes the settings to the frontend.
@@ -43,7 +66,12 @@ type Service struct {
 // New returns a Service with the saved preferences, or the defaults if there
 // are none.
 func New() *Service {
-	s := &Service{prefs: preferences{AutoUpdate: true}}
+	s := &Service{prefs: preferences{
+		AutoUpdate:    true,
+		CloseToTray:   true,
+		BatteryAlerts: true,
+		LowBattery:    defaultLowBattery,
+	}}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		log.Printf("settings: %v", err)
@@ -63,8 +91,15 @@ func New() *Service {
 		log.Printf("settings: using the defaults: %v", err)
 		return s
 	}
+	if !validLowBattery(prefs.LowBattery) {
+		prefs.LowBattery = defaultLowBattery
+	}
 	s.prefs = prefs
 	return s
+}
+
+func validLowBattery(percent int) bool {
+	return percent >= minLowBattery && percent <= maxLowBattery
 }
 
 // GetState returns the current settings.
@@ -73,24 +108,28 @@ func (s *Service) GetState() State {
 	if err != nil {
 		log.Printf("settings: %v", err)
 	}
-	return State{AutoUpdate: s.AutoUpdate(), LaunchAtLogin: login}
+	prefs := s.current()
+	return State{
+		AutoUpdate:    prefs.AutoUpdate,
+		LaunchAtLogin: login,
+		CloseToTray:   prefs.CloseToTray,
+		BatteryAlerts: prefs.BatteryAlerts,
+		LowBattery:    prefs.LowBattery,
+	}
 }
 
-// AutoUpdate reports whether new versions are downloaded without asking.
-//
-//wails:ignore
-func (s *Service) AutoUpdate() bool {
+func (s *Service) current() preferences {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.prefs.AutoUpdate
+	return s.prefs
 }
 
-// SetAutoUpdate chooses whether new versions are downloaded without asking.
-func (s *Service) SetAutoUpdate(enabled bool) error {
+// change saves modified preferences. If that fails, the old ones stay in use.
+func (s *Service) change(modify func(*preferences)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	prefs := s.prefs
-	prefs.AutoUpdate = enabled
+	modify(&prefs)
 	if err := s.save(prefs); err != nil {
 		return err
 	}
@@ -98,11 +137,72 @@ func (s *Service) SetAutoUpdate(enabled bool) error {
 	return nil
 }
 
-// SetLaunchAtLogin chooses whether the app opens when the user logs in.
+// AutoUpdate reports whether new versions are downloaded without asking.
+//
+//wails:ignore
+func (s *Service) AutoUpdate() bool { return s.current().AutoUpdate }
+
+// CloseToTray reports whether closing the window keeps the app running.
+//
+//wails:ignore
+func (s *Service) CloseToTray() bool { return s.current().CloseToTray }
+
+// BatteryAlerts reports whether to notify about low batteries, and at which
+// level in percent.
+//
+//wails:ignore
+func (s *Service) BatteryAlerts() (enabled bool, lowBattery int) {
+	prefs := s.current()
+	return prefs.BatteryAlerts, prefs.LowBattery
+}
+
+// TakeTrayHint reports whether the user still has to be told that the app keeps
+// running in the tray. It returns true only once.
+//
+//wails:ignore
+func (s *Service) TakeTrayHint() bool {
+	if s.current().TrayHintShown {
+		return false
+	}
+	if err := s.change(func(p *preferences) { p.TrayHintShown = true }); err != nil {
+		log.Printf("settings: %v", err)
+	}
+	return true
+}
+
+// SetAutoUpdate chooses whether new versions are downloaded without asking.
+func (s *Service) SetAutoUpdate(enabled bool) error {
+	return s.change(func(p *preferences) { p.AutoUpdate = enabled })
+}
+
+// SetCloseToTray chooses whether closing the window keeps the app running in the
+// system tray.
+func (s *Service) SetCloseToTray(enabled bool) error {
+	return s.change(func(p *preferences) { p.CloseToTray = enabled })
+}
+
+// SetBatteryAlerts chooses whether to notify about devices with a low battery.
+func (s *Service) SetBatteryAlerts(enabled bool) error {
+	return s.change(func(p *preferences) { p.BatteryAlerts = enabled })
+}
+
+// SetLowBattery sets the level, in percent, at which a battery counts as low.
+func (s *Service) SetLowBattery(percent int) error {
+	if !validLowBattery(percent) {
+		return fmt.Errorf("the level must be between %d%% and %d%%", minLowBattery, maxLowBattery)
+	}
+	return s.change(func(p *preferences) { p.LowBattery = percent })
+}
+
+// SetLaunchAtLogin chooses whether the app opens when the user logs in. It then
+// starts in the tray, if closing the window would leave it there as well.
 func (s *Service) SetLaunchAtLogin(enabled bool) error {
 	autostart := application.Get().Autostart
 	if enabled {
-		return autostart.EnableWithOptions(application.AutostartOptions{Identifier: autostartID})
+		return autostart.EnableWithOptions(application.AutostartOptions{
+			Identifier: autostartID,
+			Arguments:  []string{HiddenFlag},
+		})
 	}
 	return autostart.Disable()
 }

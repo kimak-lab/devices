@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
@@ -38,27 +39,37 @@ func main() {
 		return
 	}
 
+	prefs := settings.New()
+	desk := newDesktop(prefs)
+
 	var app *application.App
 	emit := func(name string, data any) {
 		if app != nil {
 			app.Event.Emit(name, data)
+			desk.handle(data)
 		}
 	}
 
-	prefs := settings.New()
+	s := services{
+		bluetooth: bluetooth.New(emit),
+		audio:     audio.New(emit),
+		power:     power.New(emit),
+		update:    update.New(emit, version, prefs.AutoUpdate),
+	}
 	app = application.New(application.Options{
 		Name:        "Device Manager",
 		Description: "Manage laptop peripherals: Bluetooth, network, battery, USB, and audio",
 		Services: []application.Service{
-			application.NewService(bluetooth.New(emit)),
+			application.NewService(s.bluetooth),
 			application.NewService(network.New(emit)),
-			application.NewService(power.New(emit)),
+			application.NewService(s.power),
 			application.NewService(usb.New(emit)),
-			application.NewService(audio.New(emit)),
+			application.NewService(s.audio),
 			application.NewService(performance.New()),
 			application.NewService(prefs),
-			application.NewService(update.New(emit, version, prefs.AutoUpdate)),
+			application.NewService(s.update),
 		},
+		SingleInstance: desk.singleInstance(),
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(assets),
 		},
@@ -70,7 +81,9 @@ func main() {
 		},
 	})
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	// At login, open in the tray if that is also where closing the window leads.
+	hidden := slices.Contains(os.Args[1:], settings.HiddenFlag) && prefs.CloseToTray() && desk.bus != nil
+	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:            "Device Manager",
 		Width:            1100,
 		Height:           720,
@@ -78,7 +91,9 @@ func main() {
 		MinHeight:        520,
 		BackgroundColour: application.NewRGB(16, 19, 28),
 		URL:              "/",
+		Hidden:           hidden,
 	})
+	desk.start(app, window, s, hidden)
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

@@ -75,3 +75,48 @@ func TestFailedSaveKeepsTheOldValue(t *testing.T) {
 		t.Error("the value changed although it was not saved")
 	}
 }
+
+func TestOldFileKeepsNewDefaults(t *testing.T) {
+	dir := configDir(t)
+	path := filepath.Join(dir, "devices", "settings.json")
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, content := range []string{`{"autoUpdate": false}`, `{"autoUpdate": false, "lowBattery": 900}`} {
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		s := New()
+		alerts, low := s.BatteryAlerts()
+		if s.AutoUpdate() || !s.CloseToTray() || !alerts || low != defaultLowBattery {
+			t.Errorf("%s: preferences = %+v", content, s.current())
+		}
+	}
+}
+
+func TestSavesPreferences(t *testing.T) {
+	configDir(t)
+	s := New()
+	for _, err := range []error{s.SetCloseToTray(false), s.SetBatteryAlerts(false), s.SetLowBattery(30)} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.SetLowBattery(0); err == nil {
+		t.Error("SetLowBattery(0) succeeded, want an error")
+	}
+	want := preferences{AutoUpdate: true, LowBattery: 30}
+	if got := New().current(); got != want {
+		t.Errorf("preferences = %+v, want %+v", got, want)
+	}
+}
+
+func TestTrayHintIsShownOnce(t *testing.T) {
+	configDir(t)
+	if !New().TakeTrayHint() {
+		t.Error("the first hint is missing")
+	}
+	if New().TakeTrayHint() {
+		t.Error("the hint is shown again after a restart")
+	}
+}
