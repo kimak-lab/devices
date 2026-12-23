@@ -170,6 +170,9 @@ tasks:
     cmds:
       - mkdir -p {{.ROOT_DIR}}/build/linux/appimage
       - wails3 generate .desktop -name "{{.DISPLAY_NAME}}" -comment "{{.COMMENT}}" -exec "{{.EXEC}}" -icon "{{.ICON}}" -outputfile "{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop" -categories "{{.CATEGORIES}}"
+      # Generator Wails tidak mendukung StartupWMClass. Nilainya harus sama dengan
+      # appID di desktop.go, supaya dock menampilkan ikon aplikasi.
+      - printf 'StartupWMClass=%s\n' "{{.APP_ID}}" >> "{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop"
     vars:
       APP_NAME: '{{.APP_NAME}}'
       # Samakan dengan file .desktop yang ditulis install.sh.
@@ -178,6 +181,7 @@ tasks:
       EXEC: '{{.APP_NAME}}'
       ICON: '{{.APP_NAME}}'
       CATEGORIES: 'Utility;'
+      APP_ID: 'io.github.kimak-lab.devices'
       OUTPUTFILE: '{{.ROOT_DIR}}/build/linux/{{.APP_NAME}}.desktop'
 
   run:

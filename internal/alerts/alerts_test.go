@@ -106,3 +106,18 @@ func TestUpdateReady(t *testing.T) {
 	a.Update(update.State{Version: "1.1.0", Ready: true, CheckedAt: 1})
 	expect(t, sent, "Version 1.1.0 is ready: It will be installed when you quit or restart Device Manager.")
 }
+
+func TestSetWarned(t *testing.T) {
+	on := true
+	old, sent := newAlerts(&on)
+	old.Update(mouse(12, "discharging"))
+	expect(t, sent, "Mouse battery is low: 12% remaining")
+
+	a, sent := newAlerts(&on)
+	a.SetWarned(old.Warned())
+	a.Update(mouse(11, "discharging"))
+	expect(t, sent)
+	a.Update(mouse(50, "charging"))
+	a.Update(mouse(10, "discharging"))
+	expect(t, sent, "Mouse battery is low: 10% remaining")
+}

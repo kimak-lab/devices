@@ -16,6 +16,7 @@
     type Point,
   } from '../lib/performance.svelte';
   import { t, tr } from '../lib/i18n.svelte';
+  import { page } from '../lib/visible.svelte';
 
   type Fact = [label: string, value: string];
   type Order = 'cpu' | 'memory';
@@ -37,6 +38,7 @@
 
   $effect(() => {
     const sortBy = order;
+    if (!page.visible) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 

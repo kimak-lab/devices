@@ -101,7 +101,7 @@ Not supported yet. Bluetooth, network, battery, USB, and audio are all read from
 
 ### Updates
 
-A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its signature, and installs it when you quit or choose **Restart now**. Closing the window does not quit the app while it runs in the tray, so the tray menu offers the restart too.
+A copy installed with `install.sh` keeps itself up to date. It checks GitHub shortly after it starts and every 6 hours, downloads the new version in the background, verifies its signature, and installs it when you quit or choose **Restart now**. Closing the window to the tray installs it as well, and the tray menu also offers the restart.
 
 To choose when to download, turn off **Automatic updates** in **Settings**. The app still checks and tells you about new versions, but it downloads one only when you choose **Download**. **Check now** looks for a new version right away.
 
@@ -186,8 +186,9 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 ### Project structure
 
 ```
-main.go                 service and event registration, main window
-desktop.go              tray, notifications, and single instance
+main.go                 service and event registration, window options
+desktop.go              window, tray, notifications, and single instance
+handover.go             replaces the app with a copy without a window when it closes to the tray
 internal/               one package per service, plus alerts, debounce, hwids, i18n, settings, tray, and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
