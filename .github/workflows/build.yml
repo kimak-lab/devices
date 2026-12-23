@@ -2,9 +2,8 @@ name: Build
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
-  pull_request:
+  # Untuk uji coba build secara manual dari tab Actions.
   workflow_dispatch:
 
 permissions:
