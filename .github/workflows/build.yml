@@ -68,14 +68,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-amd64, os: linux, arch: amd64, runner: ubuntu-24.04 }
-          - { name: linux-arm64, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
-          # Ditahan dulu: fitur aplikasi baru mendukung Linux. Hapus tanda komentar
-          # untuk mengaktifkan lagi; langkah build-nya masih ada di bawah.
-          # Build Windows tidak memakai CGO, jadi cukup cross-compile dari Linux.
-          # - { name: windows-amd64, os: windows, arch: amd64, runner: ubuntu-24.04 }
-          # - { name: windows-arm64, os: windows, arch: arm64, runner: ubuntu-24.04 }
-          # - { name: macos-universal, os: darwin, arch: universal, runner: macos-latest }
+          - { name: linux-amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { name: linux-arm64, arch: arm64, runner: ubuntu-24.04-arm }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -88,11 +82,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install system dependencies
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends $LINUX_DEPS \
-            ${{ matrix.os == 'windows' && 'nsis' || 'file patchelf librsvg2-dev' }}
+            file patchelf librsvg2-dev
 
       # Versi CLI selalu mengikuti versi Wails di go.mod.
       - name: Install Wails CLI
@@ -102,8 +95,7 @@ jobs:
         if: github.ref_type == 'tag'
         run: ./scripts/set-version.sh "$GITHUB_REF_NAME"
 
-      - name: Package (Linux)
-        if: matrix.os == 'linux'
+      - name: Package
         env:
           # Dibaca oleh build/linux/nfpm/nfpm.yaml.
           GOARCH: ${{ matrix.arch }}
@@ -111,43 +103,20 @@ jobs:
           GIT_COMMITTER_EMAIL: ${{ github.repository_owner }}@users.noreply.github.com
         run: wails3 package
 
-      - name: Package (Windows)
-        if: matrix.os == 'windows'
-        # Harus GOARCH: wails3 mengabaikan ARCH=... dan memakai arsitektur host.
-        run: wails3 package GOOS=windows GOARCH=${{ matrix.arch }}
-
-      - name: Package (macOS)
-        if: matrix.os == 'darwin'
-        run: |
-          wails3 task darwin:package:universal
-          wails3 task darwin:create:dmg
-
       - name: Collect artifacts
         run: |
           mkdir -p release
           out="release/devices-${{ matrix.name }}"
-          case "${{ matrix.os }}" in
-            linux)
-              cp bin/devices.deb "$out.deb"
-              cp bin/devices.rpm "$out.rpm"
-              cp bin/devices.pkg.tar.zst "$out.pkg.tar.zst"
-              cp bin/devices-*.AppImage "$out.AppImage"
-              # Dipakai install.sh dan auto-update: arsip hanya boleh berisi binary.
-              tar -czf "$out.tar.gz" -C bin devices
-              # Ikon untuk install.sh; cukup diunggah oleh satu job.
-              if [[ "${{ matrix.arch }}" == amd64 ]]; then
-                cp frontend/public/devices.png release/devices.png
-              fi
-              ;;
-            windows)
-              cp bin/devices.exe "$out.exe"
-              cp bin/devices-${{ matrix.arch }}-installer.exe "$out-installer.exe"
-              ;;
-            darwin)
-              cp bin/devices.dmg "$out.dmg"
-              ditto -c -k --keepParent bin/devices.app "$out.zip"
-              ;;
-          esac
+          cp bin/devices.deb "$out.deb"
+          cp bin/devices.rpm "$out.rpm"
+          cp bin/devices.pkg.tar.zst "$out.pkg.tar.zst"
+          cp bin/devices-*.AppImage "$out.AppImage"
+          # Dipakai install.sh dan auto-update: arsip hanya boleh berisi binary.
+          tar -czf "$out.tar.gz" -C bin devices
+          # Ikon untuk install.sh; cukup diunggah oleh satu job.
+          if [[ "${{ matrix.arch }}" == amd64 ]]; then
+            cp frontend/public/devices.png release/devices.png
+          fi
           ls -lh release
 
       - uses: actions/upload-artifact@v7
