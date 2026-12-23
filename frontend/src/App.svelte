@@ -7,6 +7,7 @@
   import { releaseURL } from './lib/links';
   import { app, run, start, toasts } from './lib/store.svelte';
   import Home from './views/Home.svelte';
+  import Performance from './views/Performance.svelte';
   import Bluetooth from './views/Bluetooth.svelte';
   import Network from './views/Network.svelte';
   import Battery from './views/Battery.svelte';
@@ -14,7 +15,7 @@
   import Audio from './views/Audio.svelte';
   import Settings from './views/Settings.svelte';
 
-  const tabs = ['home', 'bluetooth', 'network', 'battery', 'usb', 'audio', 'settings'] as const;
+  const tabs = ['home', 'performance', 'bluetooth', 'network', 'battery', 'usb', 'audio', 'settings'] as const;
   type Tab = (typeof tabs)[number];
 
   let tab = $state<Tab>(loadTab());
@@ -37,6 +38,7 @@
 
   const nav = $derived<{ id: Tab; label: string; icon: IconName; count: string }[]>([
     { id: 'home', label: 'Home', icon: 'home', count: '' },
+    { id: 'performance', label: 'Performance', icon: 'chip', count: '' },
     {
       id: 'bluetooth',
       label: 'Bluetooth',
@@ -72,6 +74,7 @@
 
   const titles: Record<Tab, { title: string; sub: string }> = {
     home: { title: 'Home', sub: 'Your devices at a glance' },
+    performance: { title: 'Performance', sub: 'CPU, memory, and graphics usage' },
     bluetooth: { title: 'Bluetooth', sub: 'Connect, pair, and manage wireless devices' },
     network: { title: 'Network', sub: 'Wi-Fi and Ethernet connections' },
     battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
@@ -129,6 +132,8 @@
     <div class="content">
       {#if tab === 'home'}
         <Home onOpen={select} />
+      {:else if tab === 'performance'}
+        <Performance />
       {:else if tab === 'bluetooth'}
         <Bluetooth />
       {:else if tab === 'network'}

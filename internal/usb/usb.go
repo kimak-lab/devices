@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"devices/internal/debounce"
+	"devices/internal/hwids"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -64,14 +65,13 @@ type State struct {
 type Service struct {
 	emit    func(name string, data any)
 	refresh *debounce.Debouncer
-	ids     *idDB
 	live    bool
 	stop    chan struct{}
 }
 
 // New returns a Service that publishes state changes through emit.
 func New(emit func(name string, data any)) *Service {
-	s := &Service{emit: emit, ids: defaultDB, stop: make(chan struct{})}
+	s := &Service{emit: emit, stop: make(chan struct{})}
 	// Uevents arrive in bursts (one per device and interface), and sysfs
 	// attributes such as "product" may not be readable right away.
 	s.refresh = debounce.New(400*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
@@ -181,7 +181,7 @@ func (s *Service) GetState() State {
 		sort.Slice(d.Interfaces, func(i, j int) bool { return d.Interfaces[i].Number < d.Interfaces[j].Number })
 
 		// Many cheap devices lack string descriptors, so fall back to usb.ids.
-		vendor, product := s.ids.lookup(d.VendorID, d.ProductID)
+		vendor, product := hwids.LookupUSB(d.VendorID, d.ProductID)
 		if d.Manufacturer == "" {
 			d.Manufacturer = vendor
 		}

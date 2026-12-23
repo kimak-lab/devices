@@ -20,7 +20,13 @@ Device Manager is a desktop app built with Go, [Wails v3](https://v3.wails.io), 
 **Home**
 - See battery, network, sound, and every connected Bluetooth and USB device on one page
 - Watch the current download and upload speed of each connected adapter
+- See how busy the CPU, memory, and graphics card were during the last minute
 - Get a warning when the battery of the laptop or a device is low
+
+**Performance**
+- Live charts of CPU, memory, and graphics card usage over the last minute
+- Temperature, clock speed, swap, and video memory
+- The processes that use the most CPU or memory
 
 **Bluetooth**
 - Turn the adapter on or off, and scan for nearby devices
@@ -141,6 +147,7 @@ If one of these is missing, the rest of the app keeps working.
 
 | Tab | Needs |
 |-----|-------|
+| Performance | Nothing extra for the CPU, memory, and AMD or Intel graphics; NVIDIA graphics need the NVIDIA driver with `nvidia-smi`. `pci.ids` (from `pciutils` or `hwdata`) provides the names of graphics cards |
 | Bluetooth | `bluetoothd` (BlueZ); battery history also needs `upower` |
 | Network | NetworkManager |
 | Battery | `upower` |
@@ -156,10 +163,11 @@ wails3 build    # production build in bin/devices
 
 ### How it works
 
-Each tab has a Go service that reads a snapshot of the system and watches for changes. Bursts of changes are debounced, then the new state is sent to the frontend as a typed event.
+Each tab has a Go service that reads a snapshot of the system and watches for changes. Bursts of changes are debounced, then the new state is sent to the frontend as a typed event. Performance is the exception: the frontend asks for new measurements while they are on screen, and nothing is measured otherwise.
 
 | Service | Reads and controls | Watches |
 |---------|--------------------|---------|
+| `internal/performance` | `/proc` and `/sys`, and `nvidia-smi` for NVIDIA graphics (read-only) | Nothing; Home and Performance ask every second, and Performance asks for processes every 2 seconds |
 | `internal/bluetooth` | BlueZ over D-Bus | D-Bus signals |
 | `internal/network` | NetworkManager over D-Bus, and traffic counters in `/sys/class/net` | D-Bus signals; Home reads the counters every second while it is open |
 | `internal/power` | UPower over D-Bus (read-only) | D-Bus signals, plus a 30-second poll |
@@ -170,7 +178,7 @@ Each tab has a Go service that reads a snapshot of the system and watches for ch
 
 ```
 main.go                 service and event registration, main window
-internal/               one package per service, plus debounce, settings, and update
+internal/               one package per service, plus debounce, hwids, settings, and update
 frontend/src/views/     one component per tab, plus the Bluetooth detail page
 frontend/src/lib/       reactive store and shared components
 frontend/bindings/      generated TypeScript bindings (do not edit)

@@ -1,16 +1,28 @@
 <script lang="ts">
   import * as network from '../../bindings/devices/internal/network';
   import Icon, { bluezIcon, type IconName } from '../lib/Icon.svelte';
+  import LineChart from '../lib/LineChart.svelte';
   import Meter from '../lib/Meter.svelte';
   import VolumeControl from '../lib/VolumeControl.svelte';
   import { kindIcon, kindLabel, stateLabel, timeText } from '../lib/battery';
   import { batteryInfo, batteryLevel, upowerBattery } from '../lib/bt';
   import { rate, signal, speed, status } from '../lib/network';
+  import {
+    celsius,
+    clock,
+    gpuSample,
+    gpuUsage,
+    memoryUsage,
+    percent,
+    usedOf,
+    watchPerformance,
+    type Point,
+  } from '../lib/performance.svelte';
   import { app, run } from '../lib/store.svelte';
   import { watchTraffic } from '../lib/traffic.svelte';
   import { usbIcon } from '../lib/usb';
 
-  type Target = 'bluetooth' | 'network' | 'battery' | 'usb' | 'audio';
+  type Target = 'performance' | 'bluetooth' | 'network' | 'battery' | 'usb' | 'audio';
   type Item = {
     key: string;
     name: string;
@@ -26,6 +38,7 @@
   const LOW_BATTERY = 15;
 
   const traffic = watchTraffic();
+  const perf = watchPerformance();
   let radioBusy = $state(false);
 
   // Network
@@ -41,6 +54,10 @@
     await run(() => network.Service.SetWifiEnabled(enabled));
     radioBusy = false;
   }
+
+  // Performance
+  const usage = $derived(perf.sample);
+  const gpus = $derived((perf.info?.gpus ?? []).filter((g) => g.measurable));
 
   // Battery
   const batteries = $derived(app.power?.batteries ?? []);
@@ -120,6 +137,17 @@
   </button>
 {/snippet}
 
+{#snippet usageCard(title: string, value: string, points: Point[], details: string[])}
+  <section class="card panel">
+    {@render heading(title, 'performance')}
+    <div class="big">{value}<span>%</span></div>
+    <LineChart {points} label="{title} usage" height={56} compact />
+    <div class="row-sub">
+      {#each details.filter(Boolean) as d, i (i)}<span class:faint={i > 0}>{d}</span>{/each}
+    </div>
+  </section>
+{/snippet}
+
 {#each low as l (l.key)}
   <div class="notice glass danger low">
     <Icon name="alert" />
@@ -196,6 +224,22 @@
   </section>
 </div>
 
+<div class="cards usage">
+  {@render usageCard('CPU', percent(usage?.cpu.usage), perf.points((s) => s.cpu.usage), [
+    celsius(usage?.cpu.temperature),
+    clock(usage?.cpu.mhz),
+  ])}
+  {@render usageCard('Memory', percent(usage && memoryUsage(usage)), perf.points(memoryUsage), [
+    usedOf(usage?.memory.used, usage?.memory.total),
+  ])}
+  {#each gpus as g (g.id)}
+    {@const u = gpuSample(usage, g.id)}
+    {@render usageCard(gpus.length > 1 ? `GPU (${g.vendor})` : 'GPU', percent(u?.usage), perf.points(gpuUsage(g.id)), [
+      u?.asleep ? 'Asleep' : celsius(u?.temperature),
+    ])}
+  {/each}
+</div>
+
 {#if app.audio}
   <section class="card panel sound">
     {@render heading('Sound', 'audio')}
@@ -256,6 +300,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
     gap: 14px;
+  }
+  /* Narrow enough for three in a row in the smallest window. */
+  .usage {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    margin-top: 14px;
   }
   .panel {
     padding: 16px 20px 18px;

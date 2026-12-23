@@ -9,6 +9,7 @@ import (
 	"devices/internal/audio"
 	"devices/internal/bluetooth"
 	"devices/internal/network"
+	"devices/internal/performance"
 	"devices/internal/power"
 	"devices/internal/settings"
 	"devices/internal/update"
@@ -54,6 +55,7 @@ func main() {
 			application.NewService(power.New(emit)),
 			application.NewService(usb.New(emit)),
 			application.NewService(audio.New(emit)),
+			application.NewService(performance.New()),
 			application.NewService(prefs),
 			application.NewService(update.New(emit, version, prefs.AutoUpdate)),
 		},

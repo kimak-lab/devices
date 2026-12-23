@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"devices/internal/usb"
+	"devices/internal/hwids"
 )
 
 // The tables below decode the Class of Device field, as defined in the Bluetooth
@@ -203,7 +203,7 @@ func decodeModalias(m string) *DeviceID {
 		Version:   strings.ToLower(g[4]),
 	}
 	if id.Source == "usb" {
-		id.VendorName, id.ProductName = usb.LookupIDs(id.VendorID, id.ProductID)
+		id.VendorName, id.ProductName = hwids.LookupUSB(id.VendorID, id.ProductID)
 	}
 	return id
 }
