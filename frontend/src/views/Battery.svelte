@@ -8,12 +8,12 @@
   const peripherals = $derived(st?.batteries.filter((b) => !b.powerSupply) ?? []);
 
   const stateLabel: Record<string, string> = {
-    charging: 'Mengisi daya',
-    discharging: 'Sedang dipakai',
-    'fully-charged': 'Terisi penuh',
-    empty: 'Habis',
-    'pending-charge': 'Menunggu pengisian',
-    'pending-discharge': 'Menunggu',
+    charging: 'Charging',
+    discharging: 'In use',
+    'fully-charged': 'Fully charged',
+    empty: 'Empty',
+    'pending-charge': 'Waiting to charge',
+    'pending-discharge': 'Pending',
     unknown: '',
   };
 
@@ -38,9 +38,9 @@
     headset: 'Headset',
     headphones: 'Headphone',
     speakers: 'Speaker',
-    phone: 'Ponsel',
+    phone: 'Phone',
     tablet: 'Tablet',
-    'gaming-input': 'Kontroler game',
+    'gaming-input': 'Game controller',
     pen: 'Stylus',
   };
 
@@ -54,34 +54,34 @@
     if (!sec) return '';
     const h = Math.floor(sec / 3600);
     const m = Math.round((sec % 3600) / 60);
-    if (h === 0) return `${m} menit`;
-    return m ? `${h} jam ${m} menit` : `${h} jam`;
+    if (h === 0) return `${m} min`;
+    return m ? `${h} h ${m} min` : `${h} h`;
   }
 
   function timeText(b: power.Battery): string {
-    if (b.state === 'charging' && b.timeToFull) return `Penuh dalam ${duration(b.timeToFull)}`;
-    if (b.state === 'discharging' && b.timeToEmpty) return `Sisa ${duration(b.timeToEmpty)}`;
+    if (b.state === 'charging' && b.timeToFull) return `Full in ${duration(b.timeToFull)}`;
+    if (b.state === 'discharging' && b.timeToEmpty) return `${duration(b.timeToEmpty)} remaining`;
     return '';
   }
 
   function ago(ts: number): string {
     if (!ts) return '';
     const s = Math.max(0, Math.round(Date.now() / 1000 - ts));
-    if (s < 60) return 'baru saja';
-    if (s < 3600) return `${Math.floor(s / 60)} menit lalu`;
-    return `${Math.floor(s / 3600)} jam lalu`;
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    return `${Math.floor(s / 3600)} h ago`;
   }
 </script>
 
 {#snippet meter(b: power.Battery)}
   {@const pct = Math.round(b.percentage)}
-  <div class="meter" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Level baterai">
+  <div class="meter" role="meter" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Battery level">
     <div class="fill {level(pct)}" style="width: {pct}%"></div>
   </div>
 {/snippet}
 
 {#if !st}
-  <div class="empty">Memuat…</div>
+  <div class="empty">Loading…</div>
 {:else if !st.available}
   <div class="notice danger"><Icon name="alert" />{st.error}</div>
 {:else}
@@ -91,28 +91,28 @@
       <div class="hero-top">
         <div class="row-icon on"><Icon name="laptop" /></div>
         <div class="row-main">
-          <div class="row-title">{b.model === 'Primary' ? 'Baterai laptop' : b.model}</div>
+          <div class="row-title">{b.model === 'Primary' ? 'Laptop battery' : b.model}</div>
           <div class="row-sub">
             <span class="status">
               {#if b.state === 'charging'}<Icon name="zap" size={13} />{/if}
               {stateLabel[b.state] ?? b.state}
             </span>
-            {#if st.onAc}<span class="badge"><Icon name="plug" size={12} />Adaptor terpasang</span>{/if}
+            {#if st.onAc}<span class="badge"><Icon name="plug" size={12} />Adapter plugged in</span>{/if}
           </div>
         </div>
         <div class="big {level(pct)}">{pct}<span>%</span></div>
       </div>
       {@render meter(b)}
       <div class="facts">
-        {#if timeText(b)}<div><span class="faint">Estimasi</span>{timeText(b)}</div>{/if}
-        {#if b.energyRate}<div><span class="faint">Daya</span>{b.energyRate.toFixed(1)} W</div>{/if}
-        {#if b.capacity}<div><span class="faint">Kesehatan</span>{Math.round(b.capacity)}% dari kapasitas desain</div>{/if}
-        {#if b.vendor}<div><span class="faint">Produsen</span>{b.vendor}</div>{/if}
+        {#if timeText(b)}<div><span class="faint">Estimate</span>{timeText(b)}</div>{/if}
+        {#if b.energyRate}<div><span class="faint">Power</span>{b.energyRate.toFixed(1)} W</div>{/if}
+        {#if b.capacity}<div><span class="faint">Health</span>{Math.round(b.capacity)}% of design capacity</div>{/if}
+        {#if b.vendor}<div><span class="faint">Manufacturer</span>{b.vendor}</div>{/if}
       </div>
     </div>
   {/each}
 
-  <div class="section-title">Perangkat periferal</div>
+  <div class="section-title">Peripherals</div>
   <div class="card list">
     {#each peripherals as b (b.path)}
       {@const pct = Math.round(b.percentage)}
@@ -123,7 +123,7 @@
           <div class="row-sub">
             <span>{kindLabel[b.kind] ?? b.kind}</span>
             {#if stateLabel[b.state]}<span>{stateLabel[b.state]}</span>{/if}
-            {#if b.updatedAt}<span class="faint">Diperbarui {ago(b.updatedAt)}</span>{/if}
+            {#if b.updatedAt}<span class="faint">Updated {ago(b.updatedAt)}</span>{/if}
           </div>
         </div>
         <div class="side">
@@ -132,16 +132,16 @@
         </div>
       </div>
     {:else}
-      <div class="empty">Tidak ada perangkat periferal yang melaporkan baterai.</div>
+      <div class="empty">No peripherals are reporting a battery level.</div>
     {/each}
   </div>
 
   <div class="notice" style="margin-top: 14px">
     <Icon name="info" />
     <span>
-      Perangkat yang tidak muncul di sini belum melaporkan baterainya ke sistem. Untuk headset
-      Bluetooth, laporan baterai lewat profil HFP biasanya baru tersedia setelah fitur
-      <span class="mono">Experimental</span> BlueZ diaktifkan di
+      Devices not listed here have not reported their battery to the system. For Bluetooth
+      headsets, battery reporting over the HFP profile is usually only available after the BlueZ
+      <span class="mono">Experimental</span> feature is enabled in
       <span class="mono">/etc/bluetooth/main.conf</span>.
     </span>
   </div>

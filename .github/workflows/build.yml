@@ -1,0 +1,175 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Build rilis (tag) tidak pernah dibatalkan di tengah jalan.
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  GO_VERSION: "1.27.x"
+  NODE_VERSION: "24"
+  # Wails 3.1 memakai GTK4 + WebKitGTK 6.0.
+  LINUX_DEPS: libgtk-4-dev libwebkitgtk-6.0-dev
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $LINUX_DEPS
+      # frontend/dist di-embed oleh main.go, jadi harus ada sebelum vet/test.
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+      - name: go vet
+        run: go vet . ./internal/...
+      - name: go test
+        run: go test -race . ./internal/...
+      # Belum memblokir: masih ada error tipe lama (nilai yang bisa null).
+      # Hapus continue-on-error setelah semuanya diperbaiki.
+      - name: svelte-check
+        continue-on-error: true
+        working-directory: frontend
+        run: npm run check
+
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-amd64, os: linux, arch: amd64, runner: ubuntu-24.04 }
+          - { name: linux-arm64, os: linux, arch: arm64, runner: ubuntu-24.04-arm }
+          # Build Windows tidak memakai CGO, jadi cukup cross-compile dari Linux.
+          - { name: windows-amd64, os: windows, arch: amd64, runner: ubuntu-24.04 }
+          - { name: windows-arm64, os: windows, arch: arm64, runner: ubuntu-24.04 }
+          - { name: macos-universal, os: darwin, arch: universal, runner: macos-latest }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $LINUX_DEPS \
+            ${{ matrix.os == 'windows' && 'nsis' || 'file patchelf librsvg2-dev' }}
+
+      # Versi CLI selalu mengikuti versi Wails di go.mod.
+      - name: Install Wails CLI
+        run: go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
+
+      - name: Set version from tag
+        if: github.ref_type == 'tag'
+        run: ./scripts/set-version.sh "$GITHUB_REF_NAME"
+
+      - name: Package (Linux)
+        if: matrix.os == 'linux'
+        env:
+          # Dibaca oleh build/linux/nfpm/nfpm.yaml.
+          GOARCH: ${{ matrix.arch }}
+          GIT_COMMITTER_NAME: ${{ github.repository_owner }}
+          GIT_COMMITTER_EMAIL: ${{ github.repository_owner }}@users.noreply.github.com
+        run: wails3 package
+
+      - name: Package (Windows)
+        if: matrix.os == 'windows'
+        run: wails3 package GOOS=windows ARCH=${{ matrix.arch }}
+
+      - name: Package (macOS)
+        if: matrix.os == 'darwin'
+        run: |
+          wails3 task darwin:package:universal
+          wails3 task darwin:create:dmg
+
+      - name: Collect artifacts
+        run: |
+          mkdir -p release
+          out="release/devices-${{ matrix.name }}"
+          case "${{ matrix.os }}" in
+            linux)
+              cp bin/devices.deb "$out.deb"
+              cp bin/devices.rpm "$out.rpm"
+              cp bin/devices.pkg.tar.zst "$out.pkg.tar.zst"
+              cp bin/devices-*.AppImage "$out.AppImage"
+              tar -czf "$out.tar.gz" -C bin devices
+              ;;
+            windows)
+              cp bin/devices.exe "$out.exe"
+              cp bin/devices-*-installer.exe "$out-installer.exe"
+              ;;
+            darwin)
+              cp bin/devices.dmg "$out.dmg"
+              ditto -c -k --keepParent bin/devices.app "$out.zip"
+              ;;
+          esac
+          ls -lh release
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: devices-${{ matrix.name }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: release
+          merge-multiple: true
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd release && sha256sum -- * > SHA256SUMS)
+          flags=(--verify-tag --generate-notes)
+          # Tag seperti v1.2.3-rc.1 ditandai sebagai prerelease.
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" release/* "${flags[@]}"

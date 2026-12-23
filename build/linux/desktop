@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Device Manager
+Comment=Manage laptop peripherals
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/devices %u
+Terminal=false
+Type=Application
+Icon=devices
+Categories=Utility;
+StartupWMClass=devices
+
+ 

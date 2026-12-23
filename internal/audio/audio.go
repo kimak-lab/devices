@@ -1,5 +1,4 @@
-// Package audio membaca dan mengatur perangkat audio PipeWire/PulseAudio
-// melalui pactl (antarmuka pipewire-pulse).
+// Package audio reads and controls PipeWire or PulseAudio devices through pactl.
 package audio
 
 import (
@@ -22,25 +21,27 @@ import (
 )
 
 const (
-	// EventState dikirim setiap kali sink/source/card berubah.
+	// EventState is emitted when a sink, source, card, or the server changes.
 	EventState = "audio:state"
-	maxVolume  = 150
+
+	maxVolume = 150 // percent
 )
 
+// Port is a physical connector of a node, such as speakers or a headphone jack.
 type Port struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Available   bool   `json:"available"`
 }
 
-// Node adalah sink (output) atau source (input).
+// Node is a sink (output) or a source (input).
 type Node struct {
 	Index       int    `json:"index"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	State       string `json:"state"`
 	Mute        bool   `json:"mute"`
-	// Volume rata-rata semua kanal, dalam persen.
+	// Volume is the average across all channels, in percent.
 	Volume     int    `json:"volume"`
 	IsDefault  bool   `json:"isDefault"`
 	Bus        string `json:"bus"`
@@ -50,6 +51,7 @@ type Node struct {
 	Ports      []Port `json:"ports"`
 }
 
+// Profile is an operating mode of a card, such as A2DP or HFP.
 type Profile struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -59,17 +61,19 @@ type Profile struct {
 	Priority    int    `json:"priority"`
 }
 
+// Card is an audio device that provides sinks and sources.
 type Card struct {
 	Index       int    `json:"index"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Bus         string `json:"bus"`
-	// Alamat MAC perangkat Bluetooth pemilik card; kosong untuk card lain.
+	// Address is the MAC address of a Bluetooth card, and empty for other cards.
 	Address       string    `json:"address"`
 	ActiveProfile string    `json:"activeProfile"`
 	Profiles      []Profile `json:"profiles"`
 }
 
+// State is a snapshot of the audio server.
 type State struct {
 	Available bool   `json:"available"`
 	Error     string `json:"error"`
@@ -79,6 +83,7 @@ type State struct {
 	Cards     []Card `json:"cards"`
 }
 
+// Service exposes audio devices to the frontend.
 type Service struct {
 	emit    func(name string, data any)
 	refresh *debounce.Debouncer
@@ -86,6 +91,7 @@ type Service struct {
 	cancel  context.CancelFunc
 }
 
+// New returns a Service that publishes state changes through emit.
 func New(emit func(name string, data any)) *Service {
 	s := &Service{emit: emit}
 	s.refresh = debounce.New(150*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
@@ -106,9 +112,8 @@ func (s *Service) ServiceShutdown() error {
 	return nil
 }
 
-// subscribe menjalankan "pactl subscribe" dan memicu refresh pada setiap
-// perubahan sink/source/card/server. Dijalankan ulang jika prosesnya berhenti
-// (mis. PipeWire di-restart).
+// subscribe triggers a refresh for every relevant "pactl subscribe" event. It
+// restarts the process with a backoff when it exits, e.g. when PipeWire restarts.
 func (s *Service) subscribe() {
 	backoff := time.Second
 	for s.ctx.Err() == nil {
@@ -119,14 +124,14 @@ func (s *Service) subscribe() {
 			err = cmd.Start()
 		}
 		if err != nil {
-			log.Printf("audio: pactl subscribe gagal: %v", err)
+			log.Printf("audio: pactl subscribe failed: %v", err)
 		} else {
 			started := time.Now()
 			sc := bufio.NewScanner(out)
 			for sc.Scan() {
 				line := sc.Text()
-				// Contoh: "Event 'change' on sink #52". sink-input/source-output
-				// (stream aplikasi) sangat sering berubah dan tidak relevan.
+				// Lines look like "Event 'change' on sink #52". Application streams
+				// (sink-input and source-output) are noisy and irrelevant here.
 				if strings.Contains(line, "sink-input") || strings.Contains(line, "source-output") {
 					continue
 				}
@@ -136,13 +141,13 @@ func (s *Service) subscribe() {
 				}
 			}
 			if err := sc.Err(); err != nil {
-				log.Printf("audio: membaca pactl subscribe: %v", err)
+				log.Printf("audio: reading pactl subscribe: %v", err)
 			}
 			_ = cmd.Wait()
 			if time.Since(started) > 30*time.Second {
 				backoff = time.Second
 			}
-			// Server mungkin baru restart; segarkan state.
+			// The server may have restarted, so the last state could be stale.
 			s.refresh.Trigger()
 		}
 		select {
@@ -154,7 +159,7 @@ func (s *Service) subscribe() {
 	}
 }
 
-// ---- format JSON pactl ----
+// The json* types mirror the output of "pactl -f json".
 
 type jsonVolume map[string]struct {
 	Value        int    `json:"value"`
@@ -225,16 +230,16 @@ func pactl(args ...string) error {
 	return nil
 }
 
-// GetState mengembalikan output, input, dan card audio saat ini.
+// GetState returns the current audio outputs, inputs, and cards.
 func (s *Service) GetState() State {
 	st := State{Sinks: []Node{}, Sources: []Node{}, Cards: []Card{}}
 	if _, err := exec.LookPath("pactl"); err != nil {
-		st.Error = "pactl tidak ditemukan. Pasang paket pulseaudio-utils."
+		st.Error = "pactl not found. Install the pulseaudio-utils package."
 		return st
 	}
 	var info jsonInfo
 	if err := pactlJSON(&info, "info"); err != nil {
-		st.Error = "Tidak bisa terhubung ke server audio (PipeWire/PulseAudio)."
+		st.Error = "Cannot connect to the audio server (PipeWire/PulseAudio)."
 		return st
 	}
 	st.Available = true
@@ -243,13 +248,13 @@ func (s *Service) GetState() State {
 	var sinks, sources []jsonNode
 	var cards []jsonCard
 	if err := pactlJSON(&sinks, "list", "sinks"); err != nil {
-		st.Error = fmt.Sprintf("Gagal membaca output audio: %v", err)
+		st.Error = fmt.Sprintf("Failed to read audio outputs: %v", err)
 	}
 	if err := pactlJSON(&sources, "list", "sources"); err != nil {
-		st.Error = fmt.Sprintf("Gagal membaca input audio: %v", err)
+		st.Error = fmt.Sprintf("Failed to read audio inputs: %v", err)
 	}
 	if err := pactlJSON(&cards, "list", "cards"); err != nil {
-		st.Error = fmt.Sprintf("Gagal membaca kartu audio: %v", err)
+		st.Error = fmt.Sprintf("Failed to read audio cards: %v", err)
 	}
 
 	for _, n := range sinks {
@@ -257,7 +262,7 @@ func (s *Service) GetState() State {
 	}
 	for _, n := range sources {
 		if n.Properties["device.class"] == "monitor" {
-			continue // monitor dari sink, bukan mikrofon
+			continue // Captures a sink's output; not a microphone.
 		}
 		st.Sources = append(st.Sources, toNode(n, info.DefaultSource))
 	}
@@ -321,8 +326,6 @@ func avgVolume(v jsonVolume) int {
 	return total / len(v)
 }
 
-// ---- aksi ----
-
 func (s *Service) SetDefaultSink(name string) error   { return s.act("set-default-sink", name) }
 func (s *Service) SetDefaultSource(name string) error { return s.act("set-default-source", name) }
 
@@ -348,7 +351,8 @@ func (s *Service) SetSourcePort(name, port string) error {
 	return s.act("set-source-port", name, port)
 }
 
-// SetCardProfile mengganti profil card, mis. A2DP (kualitas tinggi) ↔ HFP (dengan mikrofon).
+// SetCardProfile switches the card's profile, e.g. from A2DP (high quality) to
+// HFP (with microphone).
 func (s *Service) SetCardProfile(card, profile string) error {
 	return s.act("set-card-profile", card, profile)
 }

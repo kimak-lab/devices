@@ -8,8 +8,8 @@
   const svc = audio.Service;
   const STEP = 5;
 
-  // Selama slider digeser, tampilkan nilai lokal agar tidak "melompat"
-  // karena event dari backend yang datang terlambat.
+  // Local value shown while dragging, so that late backend events do not make
+  // the slider jump.
   let dragging = $state<number | null>(null);
   let lastSent = 0;
 
@@ -38,7 +38,7 @@
     run(() => (kind === 'sink' ? svc.SetSinkMute(n.name, !n.mute) : svc.SetSourceMute(n.name, !n.mute)));
   }
 
-  // Tombol −/+ dibulatkan ke kelipatan STEP terdekat, mis. 63 → 65 / 60.
+  // Snaps to the next multiple of STEP, e.g. 63 → 65 or 60.
   function nudge(dir: 1 | -1) {
     const base = dir > 0 ? Math.floor(n.volume / STEP) : Math.ceil(n.volume / STEP);
     setVolume((base + dir) * STEP);
@@ -53,13 +53,13 @@
   <button
     class="btn ghost icon-only mute"
     class:muted-btn={n.mute}
-    title={n.mute ? 'Nyalakan suara' : 'Bisukan'}
+    title={n.mute ? 'Unmute' : 'Mute'}
     aria-pressed={n.mute}
     onclick={toggleMute}
   >
     <Icon name={muteIcon} size={17} />
   </button>
-  <button class="btn ghost icon-only step" title="Turunkan {STEP}%" aria-label="Turunkan volume"
+  <button class="btn ghost icon-only step" title="Decrease by {STEP}%" aria-label="Decrease volume"
     disabled={n.volume <= 0} onclick={() => nudge(-1)}>−</button>
   <input
     type="range"
@@ -72,7 +72,7 @@
     oninput={(e) => onInput(+e.currentTarget.value)}
     onchange={(e) => onChange(+e.currentTarget.value)}
   />
-  <button class="btn ghost icon-only step" title="Naikkan {STEP}%" aria-label="Naikkan volume"
+  <button class="btn ghost icon-only step" title="Increase by {STEP}%" aria-label="Increase volume"
     disabled={n.volume >= 150} onclick={() => nudge(1)}>+</button>
   <span class="vol" class:over={vol > 100}>{vol}%</span>
 </div>

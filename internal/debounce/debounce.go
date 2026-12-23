@@ -1,6 +1,5 @@
-// Package debounce menggabungkan rentetan pemicu yang berdekatan menjadi satu
-// pemanggilan fungsi. Dipakai agar badai sinyal D-Bus/uevent tidak memicu
-// pembacaan ulang state berkali-kali.
+// Package debounce coalesces bursts of triggers into a single function call, so
+// that a storm of D-Bus signals or uevents causes only one state refresh.
 package debounce
 
 import (
@@ -8,6 +7,7 @@ import (
 	"time"
 )
 
+// Debouncer delays a function call until triggers stop arriving.
 type Debouncer struct {
 	mu    sync.Mutex
 	delay time.Duration
@@ -15,12 +15,13 @@ type Debouncer struct {
 	timer *time.Timer
 }
 
+// New returns a Debouncer that calls fn once delay has passed since the last
+// Trigger.
 func New(delay time.Duration, fn func()) *Debouncer {
 	return &Debouncer{delay: delay, fn: fn}
 }
 
-// Trigger menjadwalkan fn untuk dijalankan setelah delay. Pemicu baru sebelum
-// delay habis akan memundurkan jadwalnya.
+// Trigger schedules the function call, postponing any call already pending.
 func (d *Debouncer) Trigger() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -30,6 +31,7 @@ func (d *Debouncer) Trigger() {
 	d.timer = time.AfterFunc(d.delay, d.fn)
 }
 
+// Stop cancels the pending call, if any.
 func (d *Debouncer) Stop() {
 	d.mu.Lock()
 	defer d.mu.Unlock()

@@ -5,9 +5,9 @@ import (
 	"syscall"
 )
 
-// watchUevents membuka socket NETLINK_KOBJECT_UEVENT dan mengirim nama
-// SUBSYSTEM untuk setiap uevent kernel ke channel yang dikembalikan.
-// Tidak butuh root: grup multicast 1 (kernel) bisa dibaca semua pengguna.
+// watchUevents sends the SUBSYSTEM of every kernel uevent to the returned
+// channel, which is closed once stop is closed. It does not need root: any user
+// can join multicast group 1, where the kernel broadcasts uevents.
 func watchUevents(stop <-chan struct{}) (<-chan string, error) {
 	fd, err := syscall.Socket(syscall.AF_NETLINK, syscall.SOCK_DGRAM|syscall.SOCK_CLOEXEC, syscall.NETLINK_KOBJECT_UEVENT)
 	if err != nil {
@@ -22,7 +22,7 @@ func watchUevents(stop <-chan struct{}) (<-chan string, error) {
 	out := make(chan string, 32)
 	go func() {
 		<-stop
-		// Shutdown membangunkan Recvfrom yang sedang memblokir.
+		// Unblocks the pending Recvfrom call.
 		syscall.Shutdown(fd, syscall.SHUT_RDWR)
 	}()
 	go func() {
@@ -43,7 +43,7 @@ func watchUevents(stop <-chan struct{}) (<-chan string, error) {
 			if sub := subsystemOf(buf[:n]); sub != "" {
 				select {
 				case out <- sub:
-				default: // channel penuh: refresh sudah dijadwalkan
+				default: // Drop the event rather than block the socket reader.
 				}
 			}
 		}
@@ -51,7 +51,8 @@ func watchUevents(stop <-chan struct{}) (<-chan string, error) {
 	return out, nil
 }
 
-// Pesan uevent: "add@/devices/...\0ACTION=add\0SUBSYSTEM=usb\0...".
+// subsystemOf extracts SUBSYSTEM from a uevent message, which has the form
+// "add@/devices/...\0ACTION=add\0SUBSYSTEM=usb\0...".
 func subsystemOf(msg []byte) string {
 	for field := range bytes.SplitSeq(msg, []byte{0}) {
 		if v, ok := bytes.CutPrefix(field, []byte("SUBSYSTEM=")); ok {

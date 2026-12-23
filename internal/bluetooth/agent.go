@@ -16,20 +16,20 @@ const (
 	agentIface   = "org.bluez.Agent1"
 	agentManager = "org.bluez.AgentManager1"
 	agentPath    = dbus.ObjectPath("/com/tdf/devices/agent")
-	// KeyboardDisplay: kita bisa menampilkan kode dan menerima input PIN.
+	// agentCapability tells BlueZ that we can both display and enter codes.
 	agentCapability = "KeyboardDisplay"
 	promptTimeout   = 60 * time.Second
 )
 
-// PairingPrompt dikirim ke frontend lewat EventPairing.
+// PairingPrompt asks the frontend to interact with the user during pairing.
 //
-// Kind:
-//   - "confirm"      : tampilkan Code, minta pengguna mencocokkan lalu Terima/Tolak
-//   - "authorize"    : minta izin pairing tanpa kode
-//   - "display"      : tampilkan Code untuk diketik di perangkat (tidak butuh jawaban)
-//   - "enter-pin"    : minta pengguna memasukkan PIN (teks)
-//   - "enter-passkey": minta pengguna memasukkan passkey (angka 0-999999)
-//   - "close"        : tutup dialog pairing
+// Kind is one of:
+//   - "confirm": ask whether Code matches the one shown on the device
+//   - "authorize": ask for permission to pair, without a code
+//   - "display": show Code for the user to type on the device; needs no answer
+//   - "enter-pin": ask for a PIN (text)
+//   - "enter-passkey": ask for a passkey (0-999999)
+//   - "close": close the pairing dialog
 type PairingPrompt struct {
 	ID         string `json:"id"`
 	Kind       string `json:"kind"`
@@ -43,9 +43,8 @@ type pairingAnswer struct {
 	value  string
 }
 
-// agent mengimplementasikan org.bluez.Agent1. Agent ini didaftarkan sebagai
-// agent biasa (bukan default), sehingga BlueZ hanya memakainya untuk pairing
-// yang dimulai dari aplikasi ini.
+// agent implements org.bluez.Agent1. It is not registered as the default agent,
+// so BlueZ only uses it for pairings started by this app.
 type agent struct {
 	s       *Service
 	seq     atomic.Uint64
@@ -58,8 +57,8 @@ func newAgent(s *Service) *agent {
 }
 
 var (
-	errRejected = dbus.NewError("org.bluez.Error.Rejected", []any{"Ditolak pengguna"})
-	errCanceled = dbus.NewError("org.bluez.Error.Canceled", []any{"Dibatalkan"})
+	errRejected = dbus.NewError("org.bluez.Error.Rejected", []any{"Rejected by user"})
+	errCanceled = dbus.NewError("org.bluez.Error.Canceled", []any{"Canceled"})
 )
 
 func (a *agent) export(conn *dbus.Conn) error {
@@ -86,7 +85,7 @@ func (a *agent) register() {
 		if dErr, ok := asDBusError(err); ok && dErr.Name == "org.bluez.Error.AlreadyExists" {
 			return
 		}
-		log.Printf("bluetooth: gagal mendaftarkan agent pairing: %v", err)
+		log.Printf("bluetooth: failed to register pairing agent: %v", err)
 	}
 }
 
@@ -118,7 +117,7 @@ func (a *agent) show(kind string, dev dbus.ObjectPath, code string) {
 	})
 }
 
-// ask mengirim prompt ke frontend lalu menunggu jawaban pengguna.
+// ask prompts the user and waits for an answer, up to promptTimeout.
 func (a *agent) ask(kind string, dev dbus.ObjectPath, code string) (pairingAnswer, *dbus.Error) {
 	id := fmt.Sprintf("p%d", a.seq.Add(1))
 	ch := make(chan pairingAnswer, 1)
@@ -176,7 +175,7 @@ func (a *agent) closePrompt() {
 	a.s.emit(EventPairing, PairingPrompt{Kind: "close"})
 }
 
-// ---- org.bluez.Agent1 ----
+// The exported methods below are called by BlueZ over D-Bus.
 
 func (a *agent) Release() *dbus.Error { return nil }
 
@@ -221,7 +220,7 @@ func (a *agent) RequestAuthorization(dev dbus.ObjectPath) *dbus.Error {
 }
 
 func (a *agent) AuthorizeService(dev dbus.ObjectPath, uuid string) *dbus.Error {
-	// Hanya izinkan layanan untuk perangkat yang sudah di-pair.
+	// Only paired devices may use services.
 	var v dbus.Variant
 	if err := a.s.conn.Object(busName, dev).Call(propsIface+".Get", 0, deviceIface, "Paired").Store(&v); err == nil {
 		if paired, _ := v.Value().(bool); paired {

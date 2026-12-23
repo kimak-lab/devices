@@ -5,8 +5,8 @@ import * as usb from '../../bindings/devices/internal/usb';
 import * as audio from '../../bindings/devices/internal/audio';
 import { AudioState, BatteryState, BluetoothPairing, BluetoothState, UsbState } from '../../bindings/events';
 
-// State global aplikasi. Setiap bagian diisi sekali saat start lalu diganti
-// utuh setiap kali backend mengirim event perubahan.
+// Global app state. Each section is loaded once at startup, then replaced as a
+// whole whenever the backend emits a change event.
 export const app = $state({
   bluetooth: null as bluetooth.State | null,
   power: null as power.State | null,
@@ -32,7 +32,7 @@ function errorText(err: unknown): string {
   return String(err);
 }
 
-// run menjalankan aksi backend dan menampilkan toast jika gagal.
+// Runs a backend action and shows a toast if it fails.
 export async function run<T>(fn: () => Promise<T>, okMessage?: string): Promise<T | undefined> {
   try {
     const r = await fn();

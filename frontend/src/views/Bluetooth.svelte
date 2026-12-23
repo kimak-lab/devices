@@ -7,11 +7,11 @@
 
   const bt = bluetooth.Service;
 
-  // Aksi yang sedang berjalan per perangkat (path → label).
+  // Label of the action in progress, by device path.
   let busy = $state<Record<string, string>>({});
   let confirmRemove = $state<string | null>(null);
   let adapterBusy = $state(false);
-  // Path perangkat yang sedang dibuka di halaman detail.
+  // Path of the device open in the detail view.
   let selected = $state<string | null>(null);
 
   const bs = $derived(app.bluetooth);
@@ -25,7 +25,7 @@
       .sort((a, b) => (b.rssi ?? -999) - (a.rssi ?? -999)),
   );
 
-  // Kembali ke daftar otomatis jika perangkat yang dibuka hilang (mis. dihapus).
+  // Becomes null, returning to the list, when the open device disappears.
   const selectedDevice = $derived(devices.find((d) => d.path === selected) ?? null);
 
   function batteryOf(d: bluetooth.Device): number | null {
@@ -41,14 +41,14 @@
     }
   }
 
-  const connect = (d: bluetooth.Device) => act(d, 'Menghubungkan…', () => bt.Connect(d.path), `${d.name} terhubung`);
-  const disconnect = (d: bluetooth.Device) => act(d, 'Memutus…', () => bt.Disconnect(d.path));
-  const pair = (d: bluetooth.Device) => act(d, 'Pairing…', () => bt.Pair(d.path), `${d.name} berhasil di-pair`);
+  const connect = (d: bluetooth.Device) => act(d, 'Connecting…', () => bt.Connect(d.path), `${d.name} connected`);
+  const disconnect = (d: bluetooth.Device) => act(d, 'Disconnecting…', () => bt.Disconnect(d.path));
+  const pair = (d: bluetooth.Device) => act(d, 'Pairing…', () => bt.Pair(d.path), `${d.name} paired`);
   const toggleTrust = (d: bluetooth.Device) => act(d, '', () => bt.SetTrusted(d.path, !d.trusted));
 
   async function remove(d: bluetooth.Device) {
     confirmRemove = null;
-    await act(d, 'Menghapus…', () => bt.Remove(d.path), `${d.name} dihapus`);
+    await act(d, 'Removing…', () => bt.Remove(d.path), `${d.name} removed`);
   }
 
   async function togglePower() {
@@ -67,16 +67,16 @@
 
   function signal(rssi: number | null): string {
     if (rssi === null) return '';
-    if (rssi >= -60) return 'Sinyal kuat';
-    if (rssi >= -75) return 'Sinyal sedang';
-    return 'Sinyal lemah';
+    if (rssi >= -60) return 'Strong signal';
+    if (rssi >= -75) return 'Fair signal';
+    return 'Weak signal';
   }
 </script>
 
 {#snippet deviceRow(d: bluetooth.Device)}
   {@const bat = batteryOf(d)}
   <div class="row device">
-    <button class="open" onclick={() => (selected = d.path)} title="Lihat detail {d.name}">
+    <button class="open" onclick={() => (selected = d.path)} title="View details for {d.name}">
     <div class="row-icon" class:on={d.connected}><Icon name={bluezIcon(d.icon)} /></div>
     <div class="row-main">
       <div class="row-title">{d.name}</div>
@@ -84,15 +84,15 @@
         {#if busy[d.path]}
           <span class="badge accent"><Icon name="loader" size={12} class="spin" />{busy[d.path]}</span>
         {:else if d.connected}
-          <span class="badge ok">Terhubung</span>
+          <span class="badge ok">Connected</span>
         {/if}
         {#if bat !== null}
           <span class="badge" class:danger={bat <= 15} class:warn={bat > 15 && bat <= 30}>
             <Icon name="battery" size={12} />{bat}%
           </span>
         {/if}
-        {#if d.trusted}<span class="faint" title="Boleh terhubung otomatis">Trusted</span>{/if}
-        {#if d.blocked}<span class="badge danger">Diblokir</span>{/if}
+        {#if d.trusted}<span class="faint" title="Allowed to connect automatically">Trusted</span>{/if}
+        {#if d.blocked}<span class="badge danger">Blocked</span>{/if}
         {#if !d.paired && d.rssi !== null}<span class="faint">{signal(d.rssi)} ({d.rssi} dBm)</span>{/if}
         <span class="mono faint">{d.address}</span>
       </div>
@@ -101,15 +101,15 @@
 
     <div class="row-actions">
       {#if confirmRemove === d.path}
-        <span class="muted">Hapus pairing?</span>
-        <button class="btn" onclick={() => (confirmRemove = null)}>Batal</button>
-        <button class="btn danger" onclick={() => remove(d)}>Hapus</button>
+        <span class="muted">Remove pairing?</span>
+        <button class="btn" onclick={() => (confirmRemove = null)}>Cancel</button>
+        <button class="btn danger" onclick={() => remove(d)}>Remove</button>
       {:else}
         {#if d.paired}
           <button
             class="btn ghost icon-only"
             class:trusted={d.trusted}
-            title={d.trusted ? 'Cabut status trusted' : 'Jadikan trusted (terhubung otomatis)'}
+            title={d.trusted ? 'Revoke trusted status' : 'Mark as trusted (connects automatically)'}
             disabled={!!busy[d.path]}
             onclick={() => toggleTrust(d)}
           >
@@ -117,7 +117,7 @@
           </button>
           <button
             class="btn ghost icon-only"
-            title="Hapus pairing"
+            title="Remove pairing"
             disabled={!!busy[d.path]}
             onclick={() => (confirmRemove = d.path)}
           >
@@ -127,11 +127,11 @@
 
         {#if d.connected}
           <button class="btn" disabled={!!busy[d.path]} onclick={() => disconnect(d)}>
-            <Icon name="unlink" size={16} />Putuskan
+            <Icon name="unlink" size={16} />Disconnect
           </button>
         {:else if d.paired}
           <button class="btn primary" disabled={!!busy[d.path] || !adapter?.powered} onclick={() => connect(d)}>
-            <Icon name="link" size={16} />Hubungkan
+            <Icon name="link" size={16} />Connect
           </button>
         {:else}
           <button class="btn primary" disabled={!!busy[d.path] || !adapter?.powered} onclick={() => pair(d)}>
@@ -146,11 +146,11 @@
 {#if selectedDevice}
   <BluetoothDetail device={selectedDevice} {adapter} onBack={() => (selected = null)} />
 {:else if !bs}
-  <div class="empty">Memuat…</div>
+  <div class="empty">Loading…</div>
 {:else if !bs.available}
   <div class="notice danger"><Icon name="alert" />{bs.error}</div>
 {:else if !adapter}
-  <div class="notice"><Icon name="info" />Tidak ada adapter Bluetooth yang terdeteksi.</div>
+  <div class="notice"><Icon name="info" />No Bluetooth adapter detected.</div>
 {:else}
   <div class="card adapter">
     <div class="row">
@@ -158,16 +158,16 @@
       <div class="row-main">
         <div class="row-title">{adapter.name}</div>
         <div class="row-sub">
-          <span>{adapter.powered ? 'Bluetooth menyala' : 'Bluetooth mati'}</span>
+          <span>{adapter.powered ? 'Bluetooth is on' : 'Bluetooth is off'}</span>
           <span class="mono faint">{adapter.address}</span>
         </div>
       </div>
       <div class="row-actions">
         <button class="btn" disabled={!adapter.powered || adapterBusy} onclick={toggleScan}>
           {#if adapter.discovering}
-            <Icon name="loader" size={16} class="spin" />Hentikan pencarian
+            <Icon name="loader" size={16} class="spin" />Stop scanning
           {:else}
-            <Icon name="search" size={16} />Cari perangkat
+            <Icon name="search" size={16} />Scan for devices
           {/if}
         </button>
         <button
@@ -184,21 +184,21 @@
 
   {#if !adapter.powered}
     <div class="notice" style="margin-top: 14px">
-      <Icon name="power" />Nyalakan Bluetooth untuk menghubungkan perangkat.
+      <Icon name="power" />Turn on Bluetooth to connect devices.
     </div>
   {/if}
 
-  <div class="section-title">Terhubung</div>
+  <div class="section-title">Connected</div>
   <div class="card list">
     {#each connected as d (d.path)}
       {@render deviceRow(d)}
     {:else}
-      <div class="empty">Tidak ada perangkat yang terhubung.</div>
+      <div class="empty">No connected devices.</div>
     {/each}
   </div>
 
   {#if saved.length}
-    <div class="section-title">Tersimpan</div>
+    <div class="section-title">Saved</div>
     <div class="card list">
       {#each saved as d (d.path)}
         {@render deviceRow(d)}
@@ -208,7 +208,7 @@
 
   {#if adapter.discovering || found.length}
     <div class="section-title">
-      Ditemukan
+      Found
       {#if adapter.discovering}<Icon name="loader" size={13} class="spin" />{/if}
     </div>
     <div class="card list">
@@ -216,7 +216,7 @@
         {@render deviceRow(d)}
       {:else}
         <div class="empty">
-          Mencari perangkat di sekitar… Pastikan perangkat dalam mode pairing.
+          Searching for nearby devices… Make sure the device is in pairing mode.
         </div>
       {/each}
     </div>

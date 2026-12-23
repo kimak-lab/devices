@@ -1,5 +1,5 @@
-// Package usb mendaftar perangkat USB dari sysfs dan memantau colok/cabut
-// lewat netlink uevent kernel.
+// Package usb lists USB devices from sysfs and watches for hotplug events through
+// kernel uevents.
 package usb
 
 import (
@@ -19,18 +19,20 @@ import (
 
 const (
 	sysfsRoot = "/sys/bus/usb/devices"
-	// EventState dikirim setiap kali ada perangkat USB yang dicolok/dicabut.
+	// EventState is emitted when a USB device is plugged in or removed.
 	EventState = "usb:state"
 )
 
+// Interface is a single interface of a USB device.
 type Interface struct {
 	Number string `json:"number"`
 	Class  string `json:"class"`
 	Driver string `json:"driver"`
 }
 
+// Device is a USB device or hub.
 type Device struct {
-	// ID sysfs, mis. "1-2" atau "usb1".
+	// ID is the sysfs name, e.g. "1-2" or "usb1".
 	ID           string      `json:"id"`
 	Bus          int         `json:"bus"`
 	Address      int         `json:"address"`
@@ -39,24 +41,26 @@ type Device struct {
 	Manufacturer string      `json:"manufacturer"`
 	Product      string      `json:"product"`
 	Serial       string      `json:"serial"`
-	// Kecepatan dalam Mbps (1.5, 12, 480, 5000, 10000, ...).
-	SpeedMbps   float64     `json:"speedMbps"`
-	USBVersion  string      `json:"usbVersion"`
-	Class       string      `json:"class"`
-	Removable   string      `json:"removable"`
-	IsHub       bool        `json:"isHub"`
-	IsRootHub   bool        `json:"isRootHub"`
-	Parent      string      `json:"parent"`
-	MaxPowerMA  int         `json:"maxPowerMa"`
-	Interfaces  []Interface `json:"interfaces"`
+	SpeedMbps    float64     `json:"speedMbps"`
+	USBVersion   string      `json:"usbVersion"`
+	Class        string      `json:"class"`
+	Removable    string      `json:"removable"`
+	IsHub        bool        `json:"isHub"`
+	IsRootHub    bool        `json:"isRootHub"`
+	Parent       string      `json:"parent"`
+	MaxPowerMA   int         `json:"maxPowerMa"`
+	Interfaces   []Interface `json:"interfaces"`
 }
 
+// State is a snapshot of the connected USB devices.
 type State struct {
-	Error   string   `json:"error"`
+	Error string `json:"error"`
+	// Live is false when uevents are unavailable and sysfs is polled instead.
 	Live    bool     `json:"live"`
 	Devices []Device `json:"devices"`
 }
 
+// Service exposes USB devices to the frontend.
 type Service struct {
 	emit    func(name string, data any)
 	refresh *debounce.Debouncer
@@ -65,10 +69,11 @@ type Service struct {
 	stop    chan struct{}
 }
 
+// New returns a Service that publishes state changes through emit.
 func New(emit func(name string, data any)) *Service {
 	s := &Service{emit: emit, ids: defaultDB, stop: make(chan struct{})}
-	// Uevent datang beruntun (device + tiap interface); tunggu sebentar agar
-	// atribut sysfs seperti "product" sudah tersedia.
+	// Uevents arrive in bursts (one per device and interface), and sysfs
+	// attributes such as "product" may not be readable right away.
 	s.refresh = debounce.New(400*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
 	return s
 }
@@ -76,7 +81,7 @@ func New(emit func(name string, data any)) *Service {
 func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	events, err := watchUevents(s.stop)
 	if err != nil {
-		log.Printf("usb: netlink uevent tidak tersedia (%v), beralih ke polling", err)
+		log.Printf("usb: netlink uevent unavailable (%v), falling back to polling", err)
 		go s.poll()
 		return nil
 	}
@@ -120,12 +125,12 @@ func (s *Service) poll() {
 	}
 }
 
-// GetState mengembalikan semua perangkat USB, termasuk hub.
+// GetState returns all connected USB devices, including hubs.
 func (s *Service) GetState() State {
 	st := State{Live: s.live, Devices: []Device{}}
 	entries, err := os.ReadDir(sysfsRoot)
 	if err != nil {
-		st.Error = "Tidak bisa membaca " + sysfsRoot + ": " + err.Error()
+		st.Error = "Cannot read " + sysfsRoot + ": " + err.Error()
 		return st
 	}
 
@@ -175,7 +180,7 @@ func (s *Service) GetState() State {
 		}
 		sort.Slice(d.Interfaces, func(i, j int) bool { return d.Interfaces[i].Number < d.Interfaces[j].Number })
 
-		// Banyak perangkat murah tidak punya string descriptor; pakai usb.ids.
+		// Many cheap devices lack string descriptors, so fall back to usb.ids.
 		vendor, product := s.ids.lookup(d.VendorID, d.ProductID)
 		if d.Manufacturer == "" {
 			d.Manufacturer = vendor
@@ -184,11 +189,11 @@ func (s *Service) GetState() State {
 			d.Product = product
 		}
 		if d.Product == "" {
-			d.Product = "Perangkat " + d.VendorID + ":" + d.ProductID
+			d.Product = "Device " + d.VendorID + ":" + d.ProductID
 		}
-		// Class 00 (per interface) dan ef (misc/IAD, mis. webcam) tidak informatif;
-		// pakai kelas interface pertama.
-		if (d.Class == "Per-interface" || d.Class == "Lain-lain") && len(d.Interfaces) > 0 {
+		// Classes 00 (per interface) and ef (miscellaneous, e.g. webcams) say
+		// nothing about the device, so use the class of its first interface.
+		if (d.Class == "Per-interface" || d.Class == "Miscellaneous") && len(d.Interfaces) > 0 {
 			d.Class = d.Interfaces[0].Class
 		}
 		st.Devices = append(st.Devices, d)
@@ -208,12 +213,12 @@ func (s *Service) GetState() State {
 }
 
 var classNames = map[string]string{
-	"00": "Per-interface", "01": "Audio", "02": "Komunikasi", "03": "HID",
-	"05": "Physical", "06": "Gambar", "07": "Printer", "08": "Penyimpanan",
-	"09": "Hub", "0a": "CDC Data", "0b": "Smart card", "0d": "Keamanan konten",
-	"0e": "Video", "0f": "Kesehatan", "10": "Audio/Video", "11": "Billboard",
-	"12": "USB-C Bridge", "dc": "Diagnostik", "e0": "Nirkabel",
-	"ef": "Lain-lain", "fe": "Khusus aplikasi", "ff": "Khusus vendor",
+	"00": "Per-interface", "01": "Audio", "02": "Communications", "03": "HID",
+	"05": "Physical", "06": "Imaging", "07": "Printer", "08": "Storage",
+	"09": "Hub", "0a": "CDC Data", "0b": "Smart card", "0d": "Content security",
+	"0e": "Video", "0f": "Personal healthcare", "10": "Audio/Video", "11": "Billboard",
+	"12": "USB-C Bridge", "dc": "Diagnostic", "e0": "Wireless",
+	"ef": "Miscellaneous", "fe": "Application specific", "ff": "Vendor specific",
 }
 
 func className(code string) string {
@@ -224,7 +229,7 @@ func className(code string) string {
 	if code == "" {
 		return ""
 	}
-	return "Kelas 0x" + code
+	return "Class 0x" + code
 }
 
 func driverName(dir string) string {

@@ -1,5 +1,4 @@
-// Package bluetooth membaca dan mengendalikan perangkat Bluetooth lewat BlueZ
-// (D-Bus system bus, layanan org.bluez).
+// Package bluetooth reads and controls Bluetooth devices through BlueZ over D-Bus.
 package bluetooth
 
 import (
@@ -28,12 +27,13 @@ const (
 	discoveryTime = 60 * time.Second
 	callTimeout   = 30 * time.Second
 
-	// EventState dikirim setiap kali daftar adapter/perangkat berubah.
+	// EventState is emitted when an adapter or device changes.
 	EventState = "bluetooth:state"
-	// EventPairing dikirim saat BlueZ butuh interaksi pengguna untuk pairing.
+	// EventPairing is emitted when pairing needs user interaction.
 	EventPairing = "bluetooth:pairing"
 )
 
+// Adapter is a local Bluetooth controller.
 type Adapter struct {
 	Path         string `json:"path"`
 	Address      string `json:"address"`
@@ -43,6 +43,7 @@ type Adapter struct {
 	Discoverable bool   `json:"discoverable"`
 }
 
+// Device is a remote Bluetooth device, either paired or discovered.
 type Device struct {
 	Path      string `json:"path"`
 	Adapter   string `json:"adapter"`
@@ -53,22 +54,22 @@ type Device struct {
 	Trusted   bool   `json:"trusted"`
 	Connected bool   `json:"connected"`
 	Blocked   bool   `json:"blocked"`
-	// RSSI hanya ada saat perangkat terlihat dalam pemindaian yang sedang berjalan.
+	// RSSI is only set while the device is seen by an active scan.
 	RSSI *int `json:"rssi"`
-	// Battery berasal dari org.bluez.Battery1; nil jika perangkat tidak melaporkannya.
+	// Battery is a percentage, or nil if the device does not report it to BlueZ.
 	Battery *int    `json:"battery"`
 	Details Details `json:"details"`
 }
 
-// Details berisi informasi lengkap untuk halaman detail perangkat.
+// Details holds the additional information shown on the device detail page.
 type Details struct {
-	// Name adalah nama asli dari perangkat; Device.Name adalah alias (bisa diganti).
+	// Name is the device's own name, whereas Device.Name is its editable alias.
 	Name string `json:"name"`
-	// AddressType: "public" atau "random" (umum pada perangkat BLE).
+	// AddressType is "public" or "random" (common for BLE devices).
 	AddressType   string `json:"addressType"`
 	Bonded        bool   `json:"bonded"`
 	LegacyPairing bool   `json:"legacyPairing"`
-	// WakeAllowed nil jika perangkat tidak mendukung membangunkan laptop.
+	// WakeAllowed is nil if the device cannot wake the laptop.
 	WakeAllowed      *bool `json:"wakeAllowed"`
 	ServicesResolved bool  `json:"servicesResolved"`
 	TxPower          *int  `json:"txPower"`
@@ -77,18 +78,19 @@ type Details struct {
 	MajorClass     string   `json:"majorClass"`
 	MinorClass     string   `json:"minorClass"`
 	ServiceClasses []string `json:"serviceClasses"`
-	// Appearance (BLE GAP), 0 jika tidak ada.
+	// Appearance is the BLE GAP appearance value, or 0 if unknown.
 	Appearance uint16 `json:"appearance"`
 
 	Modalias string    `json:"modalias"`
 	DeviceID *DeviceID `json:"deviceId"`
 	Profiles []Profile `json:"profiles"`
-	// Interfaces BlueZ tambahan, mis. Input1, MediaControl1, Battery1.
+	// Interfaces lists the device's other BlueZ interfaces, e.g. Input1.
 	Interfaces []string `json:"interfaces"`
-	// ReconnectMode dari org.bluez.Input1 (khusus perangkat HID).
+	// ReconnectMode comes from org.bluez.Input1 and is only set for HID devices.
 	ReconnectMode string `json:"reconnectMode"`
 }
 
+// State is a snapshot of all adapters and devices.
 type State struct {
 	Available bool      `json:"available"`
 	Error     string    `json:"error"`
@@ -96,6 +98,7 @@ type State struct {
 	Devices   []Device  `json:"devices"`
 }
 
+// Service exposes Bluetooth adapters and devices to the frontend.
 type Service struct {
 	emit func(name string, data any)
 
@@ -107,6 +110,7 @@ type Service struct {
 	mu        sync.Mutex
 }
 
+// New returns a Service that publishes events through emit.
 func New(emit func(name string, data any)) *Service {
 	s := &Service{emit: emit}
 	s.refresh = debounce.New(150*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
@@ -117,9 +121,9 @@ func New(emit func(name string, data any)) *Service {
 func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
-		// Jangan gagalkan aplikasi; tab Bluetooth akan menampilkan pesan error.
+		// Keep the app running; the Bluetooth tab shows the error.
 		s.connErr = err
-		log.Printf("bluetooth: tidak bisa terhubung ke system bus: %v", err)
+		log.Printf("bluetooth: cannot connect to the system bus: %v", err)
 		return nil
 	}
 	s.conn = conn
@@ -127,9 +131,9 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	signals := make(chan *dbus.Signal, 128)
 	conn.Signal(signals)
 	if err := conn.AddMatchSignal(dbus.WithMatchSender(busName)); err != nil {
-		log.Printf("bluetooth: gagal subscribe sinyal BlueZ: %v", err)
+		log.Printf("bluetooth: failed to subscribe to BlueZ signals: %v", err)
 	}
-	// Pantau restart bluetoothd agar agent didaftarkan ulang.
+	// The agent must be registered again whenever bluetoothd restarts.
 	_ = conn.AddMatchSignal(
 		dbus.WithMatchSender("org.freedesktop.DBus"),
 		dbus.WithMatchMember("NameOwnerChanged"),
@@ -137,7 +141,7 @@ func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptio
 	)
 
 	if err := s.agent.export(conn); err != nil {
-		log.Printf("bluetooth: gagal export agent: %v", err)
+		log.Printf("bluetooth: failed to export agent: %v", err)
 	}
 	s.agent.register()
 
@@ -163,18 +167,18 @@ func (s *Service) ServiceShutdown() error {
 	return nil
 }
 
-// GetState mengembalikan snapshot adapter dan perangkat saat ini.
+// GetState returns the current adapters and devices.
 func (s *Service) GetState() State {
 	st := State{Adapters: []Adapter{}, Devices: []Device{}}
 	if s.conn == nil {
-		st.Error = fmt.Sprintf("Tidak bisa terhubung ke D-Bus: %v", s.connErr)
+		st.Error = fmt.Sprintf("Cannot connect to D-Bus: %v", s.connErr)
 		return st
 	}
 
 	var objs map[dbus.ObjectPath]map[string]map[string]dbus.Variant
 	err := s.conn.Object(busName, "/").Call(objMgrMethod, 0).Store(&objs)
 	if err != nil {
-		st.Error = "Layanan Bluetooth (bluetoothd) tidak berjalan atau tidak bisa diakses."
+		st.Error = "The Bluetooth service (bluetoothd) is not running or cannot be accessed."
 		return st
 	}
 	st.Available = true
@@ -243,7 +247,7 @@ func (s *Service) Disconnect(devicePath string) error {
 	return s.call(devicePath, deviceIface+".Disconnect")
 }
 
-// Pair melakukan pairing, menandai perangkat sebagai trusted, lalu menghubungkannya.
+// Pair pairs with the device, marks it as trusted, and connects to it.
 func (s *Service) Pair(devicePath string) error {
 	defer s.agent.closePrompt()
 	if err := s.callTimeout(devicePath, deviceIface+".Pair", 90*time.Second); err != nil {
@@ -264,7 +268,7 @@ func (s *Service) SetTrusted(devicePath string, trusted bool) error {
 	return s.setProp(devicePath, deviceIface, "Trusted", trusted)
 }
 
-// Remove menghapus pairing perangkat dari adapter-nya.
+// Remove deletes the device and its pairing from the adapter.
 func (s *Service) Remove(devicePath string) error {
 	if err := s.ready(); err != nil {
 		return err
@@ -279,17 +283,17 @@ func (s *Service) Remove(devicePath string) error {
 	return s.call(string(adapterPath), adapterIface+".RemoveDevice", dbus.ObjectPath(devicePath))
 }
 
-// SetAlias mengganti nama tampilan perangkat. String kosong mengembalikan ke nama asli.
+// SetAlias renames the device. An empty alias restores the device's own name.
 func (s *Service) SetAlias(devicePath, alias string) error {
 	return s.setProp(devicePath, deviceIface, "Alias", strings.TrimSpace(alias))
 }
 
-// SetBlocked memblokir perangkat: koneksi diputus dan koneksi baru ditolak.
+// SetBlocked blocks or unblocks the device. Blocking also disconnects it.
 func (s *Service) SetBlocked(devicePath string, blocked bool) error {
 	return s.setProp(devicePath, deviceIface, "Blocked", blocked)
 }
 
-// SetWakeAllowed mengatur apakah perangkat boleh membangunkan laptop dari suspend.
+// SetWakeAllowed sets whether the device may wake the laptop from suspend.
 func (s *Service) SetWakeAllowed(devicePath string, allowed bool) error {
 	return s.setProp(devicePath, deviceIface, "WakeAllowed", allowed)
 }
@@ -298,8 +302,8 @@ func (s *Service) SetPowered(adapterPath string, powered bool) error {
 	return s.setProp(adapterPath, adapterIface, "Powered", powered)
 }
 
-// StartDiscovery memulai pemindaian perangkat baru. Pemindaian otomatis
-// berhenti setelah 60 detik agar tidak menguras baterai.
+// StartDiscovery starts scanning for devices. The scan stops by itself after
+// discoveryTime to save power.
 func (s *Service) StartDiscovery(adapterPath string) error {
 	if err := s.call(adapterPath, adapterIface+".StartDiscovery"); err != nil {
 		return err
@@ -313,6 +317,7 @@ func (s *Service) StartDiscovery(adapterPath string) error {
 	return nil
 }
 
+// StopDiscovery stops scanning. It is not an error if no scan is running.
 func (s *Service) StopDiscovery(adapterPath string) error {
 	s.mu.Lock()
 	if s.stopTimer != nil {
@@ -322,20 +327,20 @@ func (s *Service) StopDiscovery(adapterPath string) error {
 	s.mu.Unlock()
 	err := s.call(adapterPath, adapterIface+".StopDiscovery")
 	if dErr, ok := asDBusError(err); ok && dErr.Name == "org.bluez.Error.Failed" {
-		return nil // tidak sedang memindai
+		return nil // No scan was running.
 	}
 	return err
 }
 
-// RespondPairing menjawab permintaan pairing yang sedang menunggu.
-// value dipakai untuk permintaan PIN/passkey; abaikan untuk konfirmasi.
+// RespondPairing answers the pending pairing prompt with the given ID. The value
+// is the PIN or passkey, and is ignored for other prompts.
 func (s *Service) RespondPairing(id string, accept bool, value string) {
 	s.agent.respond(id, accept, value)
 }
 
 func (s *Service) ready() error {
 	if s.conn == nil {
-		return fmt.Errorf("tidak terhubung ke D-Bus: %v", s.connErr)
+		return fmt.Errorf("not connected to D-Bus: %v", s.connErr)
 	}
 	return nil
 }
@@ -358,13 +363,13 @@ func (s *Service) setProp(path, iface, name string, value any) error {
 	return s.call(path, propsIface+".Set", iface, name, dbus.MakeVariant(value))
 }
 
-// friendly menerjemahkan error BlueZ yang umum ke pesan yang bisa dipahami.
+// friendly turns common BlueZ errors into messages suitable for users.
 func friendly(err error) error {
 	if err == nil {
 		return nil
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return errors.New("Waktu habis menunggu respons perangkat.")
+		return errors.New("Timed out waiting for the device to respond.")
 	}
 	dErr, ok := asDBusError(err)
 	if !ok {
@@ -376,27 +381,27 @@ func friendly(err error) error {
 	}
 	switch dErr.Name {
 	case "org.bluez.Error.NotReady":
-		return errors.New("Adapter Bluetooth belum siap. Pastikan Bluetooth dalam keadaan menyala.")
+		return errors.New("The Bluetooth adapter is not ready. Make sure Bluetooth is turned on.")
 	case "org.bluez.Error.AuthenticationFailed", "org.bluez.Error.AuthenticationRejected":
-		return errors.New("Autentikasi gagal. Coba ulangi pairing dan pastikan kode cocok.")
+		return errors.New("Authentication failed. Try pairing again and make sure the codes match.")
 	case "org.bluez.Error.AuthenticationCanceled":
-		return errors.New("Pairing dibatalkan.")
+		return errors.New("Pairing canceled.")
 	case "org.bluez.Error.AuthenticationTimeout":
-		return errors.New("Waktu pairing habis.")
+		return errors.New("Pairing timed out.")
 	case "org.bluez.Error.AlreadyExists":
-		return errors.New("Perangkat sudah di-pair.")
+		return errors.New("The device is already paired.")
 	case "org.bluez.Error.InProgress":
-		return errors.New("Operasi lain sedang berjalan untuk perangkat ini.")
+		return errors.New("Another operation is in progress for this device.")
 	case "org.bluez.Error.DoesNotExist":
-		return errors.New("Perangkat tidak ditemukan.")
+		return errors.New("Device not found.")
 	case "org.bluez.Error.Failed", "org.bluez.Error.ConnectionAttemptFailed":
 		if strings.Contains(msg, "page-timeout") || strings.Contains(msg, "Host is down") {
-			return errors.New("Perangkat tidak merespons. Pastikan perangkat menyala dan dalam jangkauan.")
+			return errors.New("The device is not responding. Make sure it is turned on and in range.")
 		}
 	case "org.freedesktop.DBus.Error.NoReply":
-		return errors.New("Waktu habis menunggu respons perangkat.")
+		return errors.New("Timed out waiting for the device to respond.")
 	case "org.freedesktop.DBus.Error.ServiceUnknown":
-		return errors.New("Layanan Bluetooth (bluetoothd) tidak berjalan.")
+		return errors.New("The Bluetooth service (bluetoothd) is not running.")
 	}
 	if msg != "" {
 		return fmt.Errorf("%s (%s)", msg, strings.TrimPrefix(dErr.Name, "org.bluez.Error."))
@@ -452,7 +457,8 @@ func details(p map[string]dbus.Variant, ifaces map[string]map[string]dbus.Varian
 	return d
 }
 
-// asDBusError mengekstrak dbus.Error (godbus memakai bentuk nilai maupun pointer).
+// asDBusError extracts a dbus.Error, which godbus returns both as a value and as
+// a pointer.
 func asDBusError(err error) (dbus.Error, bool) {
 	var v dbus.Error
 	if errors.As(err, &v) {

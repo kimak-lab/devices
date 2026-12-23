@@ -1,5 +1,5 @@
 <script lang="ts" module>
-  // Ikon garis 24×24 (gaya Lucide, lisensi ISC), di-inline agar tidak butuh dependensi.
+  // 24×24 line icons in the style of Lucide (ISC license), inlined to avoid a dependency.
   const paths = {
     bluetooth: '<path d="m7 7 10 10-5 5V2l5 5L7 17"/>',
     battery: '<rect width="16" height="10" x="2" y="7" rx="2"/><path d="M22 11v2"/>',
@@ -41,7 +41,7 @@
 
   export type IconName = keyof typeof paths;
 
-  // Ikon BlueZ (freedesktop icon name) → ikon kita.
+  // Maps the freedesktop icon names used by BlueZ to our icons.
   export function bluezIcon(icon: string): IconName {
     if (icon.startsWith('input-keyboard')) return 'keyboard';
     if (icon.startsWith('input-mouse') || icon.startsWith('input-tablet')) return 'mouse';

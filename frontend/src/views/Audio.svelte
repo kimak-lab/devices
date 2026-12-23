@@ -9,7 +9,7 @@
   const svc = audio.Service;
 
   const st = $derived(app.audio);
-  // Card yang punya lebih dari satu profil yang bisa dipilih (selain "off").
+  // Only cards that offer a choice of profiles, not counting "off".
   const cards = $derived(
     (st?.cards ?? []).filter((c) => c.profiles.filter((p) => p.available && p.name !== 'off').length > 1),
   );
@@ -17,7 +17,7 @@
   function makeDefault(kind: Kind, n: audio.Node) {
     run(
       () => (kind === 'sink' ? svc.SetDefaultSink(n.name) : svc.SetDefaultSource(n.name)),
-      `${n.description} jadi ${kind === 'sink' ? 'output' : 'input'} utama`,
+      `${n.description} is now the default ${kind === 'sink' ? 'output' : 'input'}`,
     );
   }
 
@@ -26,7 +26,7 @@
   }
 
   function setProfile(c: audio.Card, profile: string) {
-    run(() => svc.SetCardProfile(c.name, profile), 'Profil diganti');
+    run(() => svc.SetCardProfile(c.name, profile), 'Profile changed');
   }
 
   function nodeIcon(kind: Kind, n: audio.Node): IconName {
@@ -48,16 +48,16 @@
       class="radio"
       role="radio"
       aria-checked={n.isDefault}
-      title={n.isDefault ? 'Perangkat utama' : 'Jadikan perangkat utama'}
+      title={n.isDefault ? 'Default device' : 'Set as default device'}
       onclick={() => !n.isDefault && makeDefault(kind, n)}
     ></button>
     <div class="row-icon" class:on={n.isDefault}><Icon name={nodeIcon(kind, n)} /></div>
     <div class="row-main">
       <div class="row-title">{n.description}</div>
       <div class="row-sub">
-        {#if n.isDefault}<span class="badge accent">Utama</span>{/if}
+        {#if n.isDefault}<span class="badge accent">Default</span>{/if}
         {#if n.bus}<span>{busLabel(n.bus)}</span>{/if}
-        {#if n.state === 'running'}<span class="badge ok">Aktif</span>{/if}
+        {#if n.state === 'running'}<span class="badge ok">Active</span>{/if}
         {#if n.ports.length > 1}
           <select
             value={n.activePort}
@@ -66,7 +66,7 @@
           >
             {#each n.ports as p (p.name)}
               <option value={p.name} disabled={!p.available}>
-                {p.description}{p.available ? '' : ' (tidak terpasang)'}
+                {p.description}{p.available ? '' : ' (not plugged in)'}
               </option>
             {/each}
           </select>
@@ -78,7 +78,7 @@
 {/snippet}
 
 {#if !st}
-  <div class="empty">Memuat…</div>
+  <div class="empty">Loading…</div>
 {:else if !st.available}
   <div class="notice danger"><Icon name="alert" />{st.error}</div>
 {:else}
@@ -89,7 +89,7 @@
     {#each st.sinks as n (n.name)}
       {@render nodeRow('sink', n)}
     {:else}
-      <div class="empty">Tidak ada output audio.</div>
+      <div class="empty">No audio outputs.</div>
     {/each}
   </div>
 
@@ -98,12 +98,12 @@
     {#each st.sources as n (n.name)}
       {@render nodeRow('source', n)}
     {:else}
-      <div class="empty">Tidak ada input audio (mikrofon).</div>
+      <div class="empty">No audio inputs (microphones).</div>
     {/each}
   </div>
 
   {#if cards.length}
-    <div class="section-title">Profil perangkat</div>
+    <div class="section-title">Device profiles</div>
     <div class="card list">
       {#each cards as c (c.name)}
         <div class="row">
@@ -115,7 +115,7 @@
               {#if profileHint(c)}<span class="faint">{profileHint(c)}</span>{/if}
             </div>
           </div>
-          <select value={c.activeProfile} onchange={(e) => setProfile(c, e.currentTarget.value)} aria-label="Profil">
+          <select value={c.activeProfile} onchange={(e) => setProfile(c, e.currentTarget.value)} aria-label="Profile">
             {#each c.profiles as p (p.name)}
               {#if p.available || p.name === c.activeProfile}
                 <option value={p.name}>{profileLabel(p)}</option>

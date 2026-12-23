@@ -5,13 +5,13 @@ import { app } from './store.svelte';
 
 export type BatteryInfo = {
   percentage: number;
-  // "bluez" = org.bluez.Battery1, "upower" = dilaporkan lewat HID/UPower.
+  // "bluez" is org.bluez.Battery1; "upower" is reported over HID.
   source: 'bluez' | 'upower';
   upower: power.Battery | null;
 };
 
-// UPower sering punya baterai perangkat HID Bluetooth (mis. keyboard) yang
-// tidak diekspos BlueZ lewat Battery1. Cocokkan lewat alamat MAC.
+// UPower often knows the battery of Bluetooth HID devices (e.g. keyboards) that
+// BlueZ does not expose through Battery1.
 export function upowerBattery(d: bluetooth.Device): power.Battery | null {
   const mac = d.address.toLowerCase();
   return (
@@ -21,8 +21,7 @@ export function upowerBattery(d: bluetooth.Device): power.Battery | null {
   );
 }
 
-// Card PipeWire milik perangkat Bluetooth ini (headset, speaker), dicocokkan
-// lewat alamat MAC dari properti api.bluez5.address.
+// Returns the audio card of a Bluetooth headset or speaker.
 export function audioCard(d: bluetooth.Device): audio.Card | null {
   const mac = d.address.toLowerCase();
   return (app.audio?.cards ?? []).find((c) => c.address.toLowerCase() === mac) ?? null;

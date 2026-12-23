@@ -8,12 +8,13 @@ import (
 	"devices/internal/usb"
 )
 
-// ---- Class of Device (Bluetooth Assigned Numbers, "Baseband") ----
+// The tables below decode the Class of Device field, as defined in the Bluetooth
+// Assigned Numbers.
 
 var majorClasses = map[uint32]string{
-	0: "Lain-lain", 1: "Komputer", 2: "Telepon", 3: "Jaringan", 4: "Audio/Video",
-	5: "Periferal", 6: "Pencitraan", 7: "Wearable", 8: "Mainan", 9: "Kesehatan",
-	31: "Tidak berkategori",
+	0: "Miscellaneous", 1: "Computer", 2: "Phone", 3: "Network", 4: "Audio/Video",
+	5: "Peripheral", 6: "Imaging", 7: "Wearable", 8: "Toy", 9: "Health",
+	31: "Uncategorized",
 }
 
 var computerMinor = map[uint32]string{
@@ -21,24 +22,24 @@ var computerMinor = map[uint32]string{
 }
 
 var phoneMinor = map[uint32]string{
-	1: "Ponsel", 2: "Telepon nirkabel", 3: "Smartphone", 4: "Modem", 5: "ISDN",
+	1: "Cellular", 2: "Cordless", 3: "Smartphone", 4: "Modem", 5: "ISDN",
 }
 
 var avMinor = map[uint32]string{
-	1: "Headset", 2: "Hands-free", 4: "Mikrofon", 5: "Loudspeaker", 6: "Headphone",
-	7: "Audio portabel", 8: "Audio mobil", 9: "Set-top box", 10: "HiFi", 11: "VCR",
-	12: "Kamera video", 13: "Camcorder", 14: "Monitor video", 15: "Layar + speaker",
-	16: "Konferensi video", 18: "Mainan/gaming",
+	1: "Headset", 2: "Hands-free", 4: "Microphone", 5: "Loudspeaker", 6: "Headphone",
+	7: "Portable audio", 8: "Car audio", 9: "Set-top box", 10: "HiFi", 11: "VCR",
+	12: "Video camera", 13: "Camcorder", 14: "Video monitor", 15: "Display + speaker",
+	16: "Video conferencing", 18: "Gaming/toy",
 }
 
 var peripheralKind = map[uint32]string{1: "Keyboard", 2: "Pointing device", 3: "Keyboard + pointing"}
 
 var peripheralSub = map[uint32]string{
 	1: "Joystick", 2: "Gamepad", 3: "Remote control", 4: "Sensor", 5: "Tablet digitizer",
-	6: "Pembaca kartu", 7: "Pena digital", 8: "Scanner", 9: "Gestural",
+	6: "Card reader", 7: "Digital pen", 8: "Scanner", 9: "Gestural",
 }
 
-var wearableMinor = map[uint32]string{1: "Jam tangan", 2: "Pager", 3: "Jaket", 4: "Helm", 5: "Kacamata"}
+var wearableMinor = map[uint32]string{1: "Watch", 2: "Pager", 3: "Jacket", 4: "Helmet", 5: "Glasses"}
 
 var serviceClassBits = []struct {
 	bit  uint
@@ -49,6 +50,7 @@ var serviceClassBits = []struct {
 	{22, "Telephony"}, {23, "Information"},
 }
 
+// decodeClass splits a Class of Device value into readable names.
 func decodeClass(cls uint32) (major, minor string, services []string) {
 	services = []string{}
 	if cls == 0 {
@@ -58,7 +60,7 @@ func decodeClass(cls uint32) (major, minor string, services []string) {
 	sub := (cls >> 2) & 0x3f
 	major = majorClasses[m]
 	if major == "" {
-		major = fmt.Sprintf("Kelas %d", m)
+		major = fmt.Sprintf("Class %d", m)
 	}
 	switch m {
 	case 1:
@@ -78,7 +80,7 @@ func decodeClass(cls uint32) (major, minor string, services []string) {
 		minor = strings.Join(parts, ", ")
 	case 6:
 		parts := []string{}
-		for i, n := range []string{"Layar", "Kamera", "Scanner", "Printer"} {
+		for i, n := range []string{"Display", "Camera", "Scanner", "Printer"} {
 			if sub&(1<<(2+i)) != 0 {
 				parts = append(parts, n)
 			}
@@ -95,19 +97,19 @@ func decodeClass(cls uint32) (major, minor string, services []string) {
 	return major, minor, services
 }
 
-// ---- UUID layanan/profil ----
-
+// baseUUIDSuffix is shared by all UUIDs assigned by the Bluetooth SIG.
 const baseUUIDSuffix = "-0000-1000-8000-00805f9b34fb"
 
+// profileNames maps 16-bit service UUIDs to their names.
 var profileNames = map[string]string{
-	// UUID protokol (lapisan bawah) yang kadang ikut diiklankan perangkat.
-	"0001": "Protokol SDP",
-	"0003": "Protokol RFCOMM",
-	"000f": "Protokol BNEP",
-	"0011": "Protokol HIDP",
-	"0017": "Protokol AVCTP",
-	"0019": "Protokol AVDTP",
-	"0100": "Protokol L2CAP",
+	// Protocol UUIDs, which some devices advertise alongside their services.
+	"0001": "SDP protocol",
+	"0003": "RFCOMM protocol",
+	"000f": "BNEP protocol",
+	"0011": "HIDP protocol",
+	"0017": "AVCTP protocol",
+	"0019": "AVDTP protocol",
+	"0100": "L2CAP protocol",
 	"1000": "Service Discovery (SDP)",
 	"1101": "Serial Port (SPP)",
 	"1103": "Dial-up Networking",
@@ -147,9 +149,11 @@ var profileNames = map[string]string{
 	"fe2c": "Google Fast Pair",
 }
 
+// Profile is a service or profile advertised by a device.
 type Profile struct {
 	UUID string `json:"uuid"`
-	// Short adalah ID 16-bit (mis. "1124") untuk UUID standar, kosong untuk UUID vendor.
+	// Short is the 16-bit form of a standard UUID, e.g. "1124". It is empty for
+	// vendor-specific UUIDs.
 	Short string `json:"short"`
 	Name  string `json:"name"`
 }
@@ -163,22 +167,22 @@ func decodeUUIDs(uuids []string) []Profile {
 			p.Short = u[4:8]
 			p.Name = profileNames[p.Short]
 			if p.Name == "" {
-				p.Name = "Layanan 0x" + strings.ToUpper(p.Short)
+				p.Name = "Service 0x" + strings.ToUpper(p.Short)
 			}
 		} else {
-			p.Name = "Layanan khusus vendor"
+			p.Name = "Vendor-specific service"
 		}
 		out = append(out, p)
 	}
 	return out
 }
 
-// ---- Modalias ----
-
 var modaliasRe = regexp.MustCompile(`^(usb|bluetooth):v([0-9A-Fa-f]{4})p([0-9A-Fa-f]{4})d([0-9A-Fa-f]{4})$`)
 
+// DeviceID identifies the vendor and product, decoded from the modalias.
 type DeviceID struct {
-	// Source: "usb" (ID dari USB-IF) atau "bluetooth" (Company ID dari Bluetooth SIG).
+	// Source is the registry that assigned VendorID: "usb" (USB-IF) or
+	// "bluetooth" (Bluetooth SIG).
 	Source      string `json:"source"`
 	VendorID    string `json:"vendorId"`
 	ProductID   string `json:"productId"`

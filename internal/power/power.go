@@ -1,4 +1,4 @@
-// Package power membaca status baterai laptop dan perangkat periferal dari UPower.
+// Package power reads laptop and peripheral battery status from UPower.
 package power
 
 import (
@@ -21,11 +21,11 @@ const (
 	upowerIface = "org.freedesktop.UPower"
 	deviceIface = "org.freedesktop.UPower.Device"
 
-	// EventState dikirim setiap kali level atau status baterai berubah.
+	// EventState is emitted when a battery's level or status changes.
 	EventState = "battery:state"
 )
 
-// Nilai enum Type dari UPower.
+// deviceTypes maps the UPower Type property to its name.
 var deviceTypes = map[uint32]string{
 	0: "unknown", 1: "line-power", 2: "battery", 3: "ups", 4: "monitor",
 	5: "mouse", 6: "keyboard", 7: "pda", 8: "phone", 9: "media-player",
@@ -35,12 +35,13 @@ var deviceTypes = map[uint32]string{
 	24: "scanner", 25: "camera", 26: "wearable", 27: "toy", 28: "bluetooth-generic",
 }
 
-// Nilai enum State dari UPower.
+// deviceStates maps the UPower State property to its name.
 var deviceStates = map[uint32]string{
 	0: "unknown", 1: "charging", 2: "discharging", 3: "empty",
 	4: "fully-charged", 5: "pending-charge", 6: "pending-discharge",
 }
 
+// Battery is a laptop or peripheral battery.
 type Battery struct {
 	Path       string  `json:"path"`
 	NativePath string  `json:"nativePath"`
@@ -50,18 +51,21 @@ type Battery struct {
 	Kind       string  `json:"kind"`
 	State      string  `json:"state"`
 	Percentage float64 `json:"percentage"`
-	// PowerSupply true untuk baterai yang menyuplai daya sistem (baterai laptop).
+	// PowerSupply reports whether the battery powers the laptop itself.
 	PowerSupply bool `json:"powerSupply"`
-	// Detik sampai habis/penuh; 0 jika tidak diketahui.
-	TimeToEmpty int64   `json:"timeToEmpty"`
-	TimeToFull  int64   `json:"timeToFull"`
-	EnergyRate  float64 `json:"energyRate"`
-	// Kapasitas saat ini terhadap kapasitas desain (kesehatan baterai), 0 jika tidak ada.
+	// TimeToEmpty and TimeToFull are in seconds; 0 means unknown.
+	TimeToEmpty int64 `json:"timeToEmpty"`
+	TimeToFull  int64 `json:"timeToFull"`
+	// EnergyRate is in watts.
+	EnergyRate float64 `json:"energyRate"`
+	// Capacity is the battery health: full capacity as a percentage of the
+	// design capacity, or 0 if unknown.
 	Capacity  float64 `json:"capacity"`
 	IconName  string  `json:"iconName"`
 	UpdatedAt int64   `json:"updatedAt"`
 }
 
+// State is a snapshot of all batteries and the AC adapter.
 type State struct {
 	Available bool      `json:"available"`
 	Error     string    `json:"error"`
@@ -69,6 +73,7 @@ type State struct {
 	Batteries []Battery `json:"batteries"`
 }
 
+// Service exposes battery information to the frontend.
 type Service struct {
 	emit    func(name string, data any)
 	conn    *dbus.Conn
@@ -77,6 +82,7 @@ type Service struct {
 	stop    chan struct{}
 }
 
+// New returns a Service that publishes state changes through emit.
 func New(emit func(name string, data any)) *Service {
 	s := &Service{emit: emit, stop: make(chan struct{})}
 	s.refresh = debounce.New(200*time.Millisecond, func() { s.emit(EventState, s.GetState()) })
@@ -86,23 +92,23 @@ func New(emit func(name string, data any)) *Service {
 func (s *Service) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
 	conn, err := dbus.ConnectSystemBus()
 	if err != nil {
+		// Keep the app running; the Battery tab shows the error.
 		s.connErr = err
-		log.Printf("power: tidak bisa terhubung ke system bus: %v", err)
+		log.Printf("power: cannot connect to the system bus: %v", err)
 		return nil
 	}
 	s.conn = conn
 	signals := make(chan *dbus.Signal, 64)
 	conn.Signal(signals)
 	if err := conn.AddMatchSignal(dbus.WithMatchSender(busName)); err != nil {
-		log.Printf("power: gagal subscribe sinyal UPower: %v", err)
+		log.Printf("power: failed to subscribe to UPower signals: %v", err)
 	}
 	go func() {
 		for range signals {
 			s.refresh.Trigger()
 		}
 	}()
-	// Beberapa driver tidak mengirim PropertiesChanged untuk setiap perubahan
-	// persen, jadi segarkan juga secara berkala.
+	// Some drivers do not signal every percentage change, so poll as well.
 	go func() {
 		t := time.NewTicker(30 * time.Second)
 		defer t.Stop()
@@ -127,18 +133,18 @@ func (s *Service) ServiceShutdown() error {
 	return nil
 }
 
-// GetState mengembalikan semua baterai yang terdeteksi UPower.
+// GetState returns all batteries known to UPower.
 func (s *Service) GetState() State {
 	st := State{Batteries: []Battery{}}
 	if s.conn == nil {
-		st.Error = fmt.Sprintf("Tidak bisa terhubung ke D-Bus: %v", s.connErr)
+		st.Error = fmt.Sprintf("Cannot connect to D-Bus: %v", s.connErr)
 		return st
 	}
 	root := s.conn.Object(busName, rootPath)
 
 	var paths []dbus.ObjectPath
 	if err := root.Call(upowerIface+".EnumerateDevices", 0).Store(&paths); err != nil {
-		st.Error = "Layanan UPower tidak berjalan atau tidak bisa diakses."
+		st.Error = "The UPower service is not running or cannot be accessed."
 		return st
 	}
 	st.Available = true
@@ -158,7 +164,7 @@ func (s *Service) GetState() State {
 		if kind == "line-power" {
 			continue
 		}
-		// Baterai laptop yang slotnya kosong tetap muncul dengan IsPresent=false.
+		// UPower still lists empty battery slots, with IsPresent set to false.
 		if v, ok := p["IsPresent"]; ok {
 			if present, _ := v.Value().(bool); !present {
 				continue
@@ -187,7 +193,7 @@ func (s *Service) GetState() State {
 		st.Batteries = append(st.Batteries, b)
 	}
 
-	// Baterai laptop dulu, lalu perangkat lain urut nama.
+	// Laptop batteries first, then peripherals by name.
 	sort.Slice(st.Batteries, func(i, j int) bool {
 		a, b := st.Batteries[i], st.Batteries[j]
 		if a.PowerSupply != b.PowerSupply {
@@ -198,20 +204,19 @@ func (s *Service) GetState() State {
 	return st
 }
 
-// HistoryPoint adalah satu titik riwayat level baterai.
+// HistoryPoint is a battery level recorded at a point in time.
 type HistoryPoint struct {
 	Time       int64   `json:"time"`
 	Percentage float64 `json:"percentage"`
 	State      string  `json:"state"`
 }
 
-// GetHistory mengembalikan riwayat level baterai perangkat UPower selama
-// `hours` jam terakhir, urut dari yang terlama. Kosong jika UPower tidak
-// menyimpan riwayat untuk perangkat ini.
+// GetHistory returns the battery levels recorded over the last given number of
+// hours, oldest first. It is empty if UPower keeps no history for the device.
 func (s *Service) GetHistory(devicePath string, hours int) ([]HistoryPoint, error) {
 	out := []HistoryPoint{}
 	if s.conn == nil {
-		return out, fmt.Errorf("tidak terhubung ke D-Bus: %v", s.connErr)
+		return out, fmt.Errorf("not connected to D-Bus: %v", s.connErr)
 	}
 	hours = max(1, min(hours, 24*30))
 	var raw []struct {
@@ -222,10 +227,10 @@ func (s *Service) GetHistory(devicePath string, hours int) ([]HistoryPoint, erro
 	err := s.conn.Object(busName, dbus.ObjectPath(devicePath)).
 		Call(deviceIface+".GetHistory", 0, "charge", uint32(hours*3600), uint32(200)).Store(&raw)
 	if err != nil {
-		return out, nil // perangkat tanpa riwayat: bukan error bagi pengguna
+		return out, nil // Not every device has a history.
 	}
 	for _, r := range raw {
-		// UPower menyisipkan entri state "unknown" bernilai 0 sebagai penanda jeda.
+		// UPower marks gaps with zero-valued entries in the "unknown" state.
 		if r.State == 0 {
 			continue
 		}
@@ -237,9 +242,9 @@ func (s *Service) GetHistory(devicePath string, hours int) ([]HistoryPoint, erro
 
 func defaultName(b Battery) string {
 	if b.PowerSupply {
-		return "Baterai laptop"
+		return "Laptop battery"
 	}
-	return "Perangkat (" + b.Kind + ")"
+	return "Device (" + b.Kind + ")"
 }
 
 func str(p map[string]dbus.Variant, k string) string {

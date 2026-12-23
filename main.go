@@ -16,7 +16,7 @@ import (
 var assets embed.FS
 
 func init() {
-	// Event bertipe: generator binding membuat API TypeScript yang strongly-typed.
+	// Registering events lets the binding generator emit typed TypeScript events.
 	application.RegisterEvent[bluetooth.State](bluetooth.EventState)
 	application.RegisterEvent[bluetooth.PairingPrompt](bluetooth.EventPairing)
 	application.RegisterEvent[power.State](power.EventState)
@@ -34,7 +34,7 @@ func main() {
 
 	app = application.New(application.Options{
 		Name:        "Device Manager",
-		Description: "Kelola perangkat periferal laptop: Bluetooth, baterai, USB, dan audio",
+		Description: "Manage laptop peripherals: Bluetooth, battery, USB, and audio",
 		Services: []application.Service{
 			application.NewService(bluetooth.New(emit)),
 			application.NewService(power.New(emit)),

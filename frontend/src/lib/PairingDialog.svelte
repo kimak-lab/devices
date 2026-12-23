@@ -10,15 +10,15 @@
   const info = $derived.by(() => {
     switch (prompt.kind) {
       case 'confirm':
-        return { title: 'Konfirmasi kode pairing', text: 'Pastikan kode di bawah sama dengan yang tampil di perangkat.' };
+        return { title: 'Confirm pairing code', text: 'Make sure the code below matches the one shown on the device.' };
       case 'authorize':
-        return { title: 'Izinkan pairing?', text: 'Perangkat ini meminta izin untuk di-pair dengan laptop Anda.' };
+        return { title: 'Allow pairing?', text: 'This device is asking to pair with your laptop.' };
       case 'display':
-        return { title: 'Ketik kode ini di perangkat', text: 'Ketik kode berikut pada perangkat, lalu tekan Enter jika itu keyboard.' };
+        return { title: 'Type this code on the device', text: 'Type the following code on the device, then press Enter if it is a keyboard.' };
       case 'enter-pin':
-        return { title: 'Masukkan PIN', text: 'Masukkan PIN perangkat (sering kali 0000 atau 1234, cek manualnya).' };
+        return { title: 'Enter PIN', text: 'Enter the device PIN (often 0000 or 1234, check its manual).' };
       default:
-        return { title: 'Masukkan passkey', text: 'Masukkan passkey 6 digit yang tampil di perangkat.' };
+        return { title: 'Enter passkey', text: 'Enter the 6-digit passkey shown on the device.' };
     }
   });
 
@@ -76,13 +76,13 @@
 
     <div class="actions">
       {#if needsAnswer}
-        <button class="btn" onclick={() => answer(false)}>Tolak</button>
+        <button class="btn" onclick={() => answer(false)}>Reject</button>
         <button class="btn primary" disabled={needsInput && !value.trim()} onclick={() => answer(true)}>
           <Icon name="check" size={16} />
-          {prompt.kind === 'confirm' ? 'Kode cocok' : 'Lanjutkan'}
+          {prompt.kind === 'confirm' ? 'Codes match' : 'Continue'}
         </button>
       {:else}
-        <button class="btn" onclick={cancel}>Batalkan pairing</button>
+        <button class="btn" onclick={cancel}>Cancel pairing</button>
       {/if}
     </div>
   </div>

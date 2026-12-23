@@ -4,4 +4,10 @@ bin
 frontend/dist
 frontend/node_modules
 dist
-build
+# Aset build Wails di build/ ikut di-commit; hanya hasil generate yang diabaikan.
+build/linux/appimage/*
+!build/linux/appimage/build.sh
+build/linux/devices.desktop
+build/windows/nsis/MicrosoftEdgeWebview2Setup.exe
+build/ios/xcode
+*.syso

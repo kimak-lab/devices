@@ -14,19 +14,19 @@
     HID: 'keyboard',
     Audio: 'speaker',
     Video: 'video',
-    Penyimpanan: 'drive',
+    Storage: 'drive',
     Hub: 'hub',
-    Nirkabel: 'wifi',
+    Wireless: 'wifi',
     Printer: 'printer',
-    Komunikasi: 'phone',
-    Gambar: 'video',
+    Communications: 'phone',
+    Imaging: 'video',
   };
 
   function iconFor(d: usb.Device): IconName {
-    // HID bisa keyboard atau mouse; tebak dari nama produk.
+    // HID covers keyboards, mice, and gamepads, so guess from the product name.
     if (d.class === 'HID' && /mouse/i.test(d.product)) return 'mouse';
     if (d.class === 'HID' && /(game|pad|controller|joystick)/i.test(d.product)) return 'gamepad';
-    if (d.class === 'Nirkabel' && d.interfaces.some((i) => i.driver === 'btusb')) return 'bluetooth';
+    if (d.class === 'Wireless' && d.interfaces.some((i) => i.driver === 'btusb')) return 'bluetooth';
     return classIcon[d.class] ?? 'usb';
   }
 
@@ -36,7 +36,7 @@
     if (mbps >= 5000) return 'USB 3.0 (5 Gbps)';
     if (mbps >= 480) return 'USB 2.0 (480 Mbps)';
     if (mbps >= 12) return 'Full speed (12 Mbps)';
-    if (mbps > 0) return 'Low speed (1,5 Mbps)';
+    if (mbps > 0) return 'Low speed (1.5 Mbps)';
     return '';
   }
 
@@ -46,25 +46,25 @@
 </script>
 
 {#if !st}
-  <div class="empty">Memuat…</div>
+  <div class="empty">Loading…</div>
 {:else if st.error}
   <div class="notice danger"><Icon name="alert" />{st.error}</div>
 {:else}
   <div class="toolbar">
-    <span class="badge" class:ok={st.live} title={st.live ? 'Diperbarui langsung lewat uevent kernel' : 'Diperbarui setiap 3 detik'}>
+    <span class="badge" class:ok={st.live} title={st.live ? 'Updated live via kernel uevents' : 'Updated every 3 seconds'}>
       <span class="dot"></span>{st.live ? 'Live' : 'Polling'}
     </span>
-    <span class="muted">{devices.length} perangkat</span>
+    <span class="muted">{devices.length} {devices.length === 1 ? 'device' : 'devices'}</span>
     <span class="spacer"></span>
     <label class="toggle">
       <button
         class="switch"
         role="switch"
         aria-checked={showHubs}
-        aria-label="Tampilkan hub"
+        aria-label="Show hubs"
         onclick={() => (showHubs = !showHubs)}
       ></button>
-      Tampilkan hub ({hubCount})
+      Show hubs ({hubCount})
     </label>
   </div>
 
@@ -77,7 +77,7 @@
             <div class="row-title">{d.product}</div>
             <div class="row-sub">
               {#if d.manufacturer}<span>{d.manufacturer}</span>{/if}
-              <span class="badge">{d.class || 'Tidak diketahui'}</span>
+              <span class="badge">{d.class || 'Unknown'}</span>
               {#if speed(d.speedMbps)}<span class="faint">{speed(d.speedMbps)}</span>{/if}
             </div>
           </div>
@@ -86,12 +86,12 @@
         </button>
         {#if expanded[d.id]}
           <dl class="details">
-            <div><dt>Lokasi</dt><dd class="mono">Bus {d.bus} · Port {d.id} · Alamat {d.address}</dd></div>
-            <div><dt>Versi USB</dt><dd>{d.usbVersion || '–'}</dd></div>
+            <div><dt>Location</dt><dd class="mono">Bus {d.bus} · Port {d.id} · Address {d.address}</dd></div>
+            <div><dt>USB version</dt><dd>{d.usbVersion || '–'}</dd></div>
             {#if d.serial}<div><dt>Serial</dt><dd class="mono">{d.serial}</dd></div>{/if}
-            {#if d.maxPowerMa}<div><dt>Daya maks.</dt><dd>{d.maxPowerMa} mA</dd></div>{/if}
+            {#if d.maxPowerMa}<div><dt>Max power</dt><dd>{d.maxPowerMa} mA</dd></div>{/if}
             {#if d.removable && d.removable !== 'unknown'}
-              <div><dt>Port</dt><dd>{d.removable === 'removable' ? 'Eksternal (bisa dicabut)' : 'Internal'}</dd></div>
+              <div><dt>Port</dt><dd>{d.removable === 'removable' ? 'External (removable)' : 'Internal'}</dd></div>
             {/if}
             {#if drivers(d)}<div><dt>Driver</dt><dd class="mono">{drivers(d)}</dd></div>{/if}
             {#if d.interfaces.length}
@@ -99,7 +99,7 @@
                 <dt>Interface</dt>
                 <dd>
                   {#each d.interfaces as i (i.number)}
-                    <span class="iface"><span class="mono">{i.number}</span> {i.class}{i.driver ? '' : ' (tanpa driver)'}</span>
+                    <span class="iface"><span class="mono">{i.number}</span> {i.class}{i.driver ? '' : ' (no driver)'}</span>
                   {/each}
                 </dd>
               </div>
@@ -108,7 +108,7 @@
         {/if}
       </div>
     {:else}
-      <div class="empty">Tidak ada perangkat USB yang tercolok.</div>
+      <div class="empty">No USB devices plugged in.</div>
     {/each}
   </div>
 {/if}

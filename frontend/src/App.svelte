@@ -36,7 +36,7 @@
     },
     {
       id: 'battery',
-      label: 'Baterai',
+      label: 'Battery',
       icon: 'battery',
       count: app.power ? `${app.power.batteries.length}` : '',
     },
@@ -55,10 +55,10 @@
   ]);
 
   const titles: Record<Tab, { title: string; sub: string }> = {
-    bluetooth: { title: 'Bluetooth', sub: 'Hubungkan, pair, dan kelola perangkat nirkabel' },
-    battery: { title: 'Baterai', sub: 'Level baterai laptop dan perangkat periferal' },
-    usb: { title: 'USB', sub: 'Perangkat yang tercolok ke port USB, diperbarui otomatis' },
-    audio: { title: 'Audio', sub: 'Output, input, volume, dan profil perangkat suara' },
+    bluetooth: { title: 'Bluetooth', sub: 'Connect, pair, and manage wireless devices' },
+    battery: { title: 'Battery', sub: 'Battery levels of the laptop and peripherals' },
+    usb: { title: 'USB', sub: 'Devices plugged into USB ports, updated automatically' },
+    audio: { title: 'Audio', sub: 'Outputs, inputs, volume, and sound device profiles' },
   };
 
   onMount(start);
@@ -67,10 +67,10 @@
 <div class="shell">
   <aside class="sidebar">
     <div class="brand">
-      <div class="brand-mark"><Icon name="chip" size={18} /></div>
+      <img src="/devices.png" alt="" width="34" height="34" />
       <div>
         <div class="brand-name">Device Manager</div>
-        <div class="brand-sub">Perangkat periferal</div>
+        <div class="brand-sub">Peripherals</div>
       </div>
     </div>
 
@@ -140,15 +140,6 @@
     gap: 10px;
     align-items: center;
     padding: 0 6px;
-  }
-  .brand-mark {
-    width: 34px;
-    height: 34px;
-    border-radius: 10px;
-    background: var(--accent);
-    color: var(--accent-text);
-    display: grid;
-    place-items: center;
   }
   .brand-name {
     font-weight: 700;

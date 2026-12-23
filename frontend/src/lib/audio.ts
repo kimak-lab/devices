@@ -2,7 +2,7 @@ import type * as audio from '../../bindings/devices/internal/audio';
 
 export type ProfileKind = 'a2dp' | 'hfp' | 'off' | '';
 
-// Jenis profil card Bluetooth dari namanya, mis. "a2dp-sink-sbc_xq" atau
+// Classifies a card profile by name, e.g. "a2dp-sink-sbc_xq" or
 // "headset-head-unit-msbc".
 export function profileKind(name: string): ProfileKind {
   if (name === 'off') return 'off';
@@ -12,17 +12,17 @@ export function profileKind(name: string): ProfileKind {
 }
 
 export function profileLabel(p: audio.Profile): string {
-  return p.name === 'off' ? 'Mati' : p.description;
+  return p.name === 'off' ? 'Off' : p.description;
 }
 
-// Penjelasan singkat untuk profil Bluetooth yang sering membingungkan.
+// Explains the quality/microphone trade-off of the active Bluetooth profile.
 export function profileHint(c: audio.Card): string {
   if (c.bus !== 'bluetooth') return '';
   switch (profileKind(c.activeProfile)) {
     case 'a2dp':
-      return 'A2DP: kualitas suara tinggi, mikrofon headset tidak aktif.';
+      return 'A2DP: high sound quality, headset microphone is inactive.';
     case 'hfp':
-      return 'HFP/HSP: mikrofon aktif, kualitas suara lebih rendah (untuk panggilan).';
+      return 'HFP/HSP: microphone is active, lower sound quality (for calls).';
     default:
       return '';
   }

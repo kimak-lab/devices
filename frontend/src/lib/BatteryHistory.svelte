@@ -1,8 +1,7 @@
 <script lang="ts">
   import type * as power from '../../bindings/devices/internal/power';
 
-  // Garis satu seri: level baterai (%) terhadap waktu. Sumbu Y tetap 0–100
-  // agar perubahan kecil tidak terlihat dramatis.
+  // The Y axis is fixed at 0–100% so that small changes do not look dramatic.
   let { points, hours }: { points: power.HistoryPoint[]; hours: number } = $props();
 
   const H = 132;
@@ -12,7 +11,7 @@
   let active = $state<number | null>(null);
   let showTable = $state(false);
 
-  // Dihitung ulang setiap kali data baru datang.
+  // Reading `points` makes this recompute whenever new data arrives.
   const now = $derived.by(() => {
     void points;
     return Math.round(Date.now() / 1000);
@@ -29,7 +28,7 @@
   const path = $derived.by(() => {
     if (!visible.length) return '';
     const pts = visible.map((p) => `${x(p.time).toFixed(1)},${y(p.percentage).toFixed(1)}`);
-    // Perpanjang nilai terakhir sampai "sekarang".
+    // Extend the last known level up to now.
     const last = visible[visible.length - 1];
     pts.push(`${x(now).toFixed(1)},${y(last.percentage).toFixed(1)}`);
     return 'M' + pts.join('L');
@@ -47,24 +46,24 @@
         t,
         label:
           step === 24 * 3600
-            ? dt.toLocaleDateString('id-ID', { weekday: 'short' })
-            : dt.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+            ? dt.toLocaleDateString('en-GB', { weekday: 'short' })
+            : dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
       });
     }
     return ticks;
   });
 
   const stateLabel: Record<string, string> = {
-    charging: 'Mengisi',
-    discharging: 'Dipakai',
-    'fully-charged': 'Penuh',
-    empty: 'Habis',
-    'pending-charge': 'Menunggu',
-    'pending-discharge': 'Menunggu',
+    charging: 'Charging',
+    discharging: 'In use',
+    'fully-charged': 'Full',
+    empty: 'Empty',
+    'pending-charge': 'Pending',
+    'pending-discharge': 'Pending',
   };
 
   function fmt(t: number): string {
-    return new Date(t * 1000).toLocaleString('id-ID', {
+    return new Date(t * 1000).toLocaleString('en-GB', {
       weekday: 'short',
       day: 'numeric',
       month: 'short',
@@ -99,17 +98,17 @@
 
   const activePoint = $derived(active !== null ? visible[active] : null);
   const summary = $derived.by(() => {
-    if (!visible.length) return 'Tidak ada data';
+    if (!visible.length) return 'No data';
     const vals = visible.map((p) => p.percentage);
-    return `Level baterai ${hours / 24} hari terakhir, antara ${Math.min(...vals)}% dan ${Math.max(...vals)}%`;
+    return `Battery level over the last ${hours / 24} days, between ${Math.min(...vals)}% and ${Math.max(...vals)}%`;
   });
 </script>
 
 <div class="chart" bind:clientWidth={width}>
   {#if visible.length < 2}
-    <div class="empty-chart faint">Belum cukup riwayat untuk ditampilkan.</div>
+    <div class="empty-chart faint">Not enough history to display yet.</div>
   {:else}
-    <!-- Grafik bisa difokus & dinavigasi dengan panah kiri/kanan; tabel tersedia di bawah. -->
+    <!-- Focusable so that the arrow keys can move between points. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <svg
       width={width}
@@ -151,11 +150,11 @@
 
 {#if visible.length}
   <button class="link" onclick={() => (showTable = !showTable)} aria-expanded={showTable}>
-    {showTable ? 'Sembunyikan tabel' : 'Lihat sebagai tabel'}
+    {showTable ? 'Hide table' : 'View as table'}
   </button>
   {#if showTable}
     <table>
-      <thead><tr><th>Waktu</th><th>Level</th><th>Status</th></tr></thead>
+      <thead><tr><th>Time</th><th>Level</th><th>Status</th></tr></thead>
       <tbody>
         {#each [...visible].reverse() as p (p.time)}
           <tr><td>{fmt(p.time)}</td><td>{Math.round(p.percentage)}%</td><td>{stateLabel[p.state] ?? p.state}</td></tr>

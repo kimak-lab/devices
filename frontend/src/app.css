@@ -89,7 +89,7 @@ input {
   color: var(--text-3);
 }
 
-/* ---- tombol ---- */
+/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -135,7 +135,7 @@ input {
   justify-content: center;
 }
 
-/* ---- kartu & daftar ---- */
+/* Cards and lists */
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -215,7 +215,7 @@ input {
   margin-top: 0;
 }
 
-/* ---- badge ---- */
+/* Badges */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -244,7 +244,7 @@ input {
   color: var(--accent);
 }
 
-/* ---- switch ---- */
+/* Switch */
 .switch {
   position: relative;
   width: 40px;
@@ -278,7 +278,7 @@ input {
   opacity: 0.5;
 }
 
-/* ---- form ---- */
+/* Forms */
 select {
   height: 30px;
   padding: 0 8px;
@@ -310,7 +310,7 @@ input:focus-visible {
   outline-offset: 2px;
 }
 
-/* ---- empty / notice ---- */
+/* Empty states and notices */
 .notice {
   display: flex;
   gap: 10px;
