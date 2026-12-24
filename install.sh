@@ -150,7 +150,7 @@ Exec="$BIN"
 Icon=devices
 Terminal=false
 Categories=Utility;
-StartupWMClass=io.github.kimak-lab.devices
+StartupWMClass=io.github.kimak_lab.devices
 EOF
   refresh_desktop
 

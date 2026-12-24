@@ -4,6 +4,10 @@ What changed for users in each version of Device Manager. The section of a versi
 
 ## Unreleased
 
+### Fixed
+
+- Opening the app no longer crashes the desktop portal, which other apps need for file dialogs, screenshots, and screen sharing. If the dock then shows a generic icon for the app, run the install command again.
+
 ## 0.3.1 - 2026-12-23
 
 ### Changed

@@ -23,8 +23,9 @@ import (
 //go:embed frontend/public/devices.png
 var icon []byte
 
-// appID identifies the app to the desktop.
-const appID = "io.github.kimak-lab.devices"
+// appID identifies the app to the desktop. Only its last part may contain "-":
+// xdg-desktop-portal 1.21 crashes on other IDs.
+const appID = "io.github.kimak_lab.devices"
 
 // trayTimeout is how long to wait for a tray before showing the window of an app
 // that was started hidden. The tray can load after the app at login.
