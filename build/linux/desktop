@@ -8,6 +8,6 @@ Terminal=false
 Type=Application
 Icon=devices
 Categories=Utility;
-StartupWMClass=io.github.kimak-lab.devices
+StartupWMClass=io.github.kimak_lab.devices
 
  
